@@ -1,12 +1,11 @@
 import 'leaflet/dist/leaflet.css';
-import { MapPin, Navigation, BriefcaseBusiness, Landmark, ShoppingBag, Bus, HeartPulse, GraduationCap, PartyPopper, ChevronLeft, ChevronRight } from 'lucide-react';
+import { MapPin, Navigation, BriefcaseBusiness, Landmark, ShoppingBag, Bus, HeartPulse, GraduationCap, PartyPopper } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchNearbyPlaces,
   formatDistance,
   NEARBY_CATEGORIES,
   readNearbyCache,
-  resolveNearbyPlacePhotos,
   writeNearbyCache,
 } from '../utils/nearbyPlaces.js';
 
@@ -27,9 +26,7 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [category, setCategory] = useState('all');
-  const [mapOpen, setMapOpen] = useState(false);
-  const railRef = useRef(null);
-  const [failedPhotoIds, setFailedPhotoIds] = useState(() => new Set());
+  const [expanded, setExpanded] = useState(false);
   const [leaflet, setLeaflet] = useState(null);
 
   useEffect(() => {
@@ -55,33 +52,17 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
     setError('');
     setPlaces([]);
     setCategory('all');
+    setExpanded(false);
     const cached = readNearbyCache(latitude, longitude);
     if (cached) {
       setPlaces(cached);
       setLoading(false);
-      resolveNearbyPlacePhotos(cached, controller.signal)
-        .then((resolved) => {
-          if (!controller.signal.aborted) {
-            setPlaces(resolved);
-            writeNearbyCache(latitude, longitude, resolved);
-          }
-        })
-        .catch(() => {});
       return () => controller.abort();
     }
     fetchNearbyPlaces(latitude, longitude, controller.signal)
       .then((data) => {
+        writeNearbyCache(latitude, longitude, data);
         setPlaces(data);
-        return resolveNearbyPlacePhotos(data, controller.signal)
-          .then((resolved) => {
-            if (!controller.signal.aborted) {
-              setPlaces(resolved);
-              writeNearbyCache(latitude, longitude, resolved);
-            }
-          })
-          .catch(() => {
-            if (!controller.signal.aborted) writeNearbyCache(latitude, longitude, data);
-          });
       })
       .catch((requestError) => {
         if (requestError.name !== 'AbortError') setError('Nearby places could not be loaded right now.');
@@ -94,15 +75,13 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
     () => category === 'all' ? places : places.filter((place) => place.category === category),
     [category, places]
   );
+  const visible = expanded ? filtered : filtered.slice(0, 6);
   const availableCategories = NEARBY_CATEGORIES.filter((item) =>
     item.id === 'all' || places.some((place) => place.category === item.id)
   );
-  const scrollRail = (direction) => {
-    railRef.current?.scrollBy({ left: direction * 320, behavior: 'smooth' });
-  };
 
   useEffect(() => {
-    if (!mapOpen || !leaflet || !mapElement.current || typeof latitude !== 'number' || typeof longitude !== 'number') return undefined;
+    if (!leaflet || !mapElement.current || typeof latitude !== 'number' || typeof longitude !== 'number') return undefined;
     if (!mapInstance.current) {
       mapInstance.current = leaflet.map(mapElement.current, { scrollWheelZoom: false });
       leaflet.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -143,7 +122,7 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
     });
     const timer = window.setTimeout(() => map.invalidateSize(), 100);
     return () => window.clearTimeout(timer);
-  }, [leaflet, latitude, longitude, hotelName, filtered, mapOpen]);
+  }, [leaflet, latitude, longitude, hotelName, filtered]);
 
   useEffect(() => () => {
     if (mapInstance.current) {
@@ -152,98 +131,64 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
     }
   }, []);
 
-  useEffect(() => {
-    if (mapOpen) return undefined;
-    if (mapInstance.current) {
-      mapInstance.current.remove();
-      mapInstance.current = null;
-    }
-    return undefined;
-  }, [mapOpen]);
-
   return (
-    <section className="detail-section nearby-section" id="nearby">
+    <section className="detail-section nearby-section mt-0 rounded-[18px] border border-[#e3e8ee] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,.04),0_8px_24px_rgba(16,42,67,.06)] max-[640px]:px-[14px] max-[640px]:py-[18px]" id="nearby">
       <div className="nearby-heading">
         <div><span className="eyebrow">Around the neighbourhood</span><h2>Nearby places</h2></div>
-        <button
-          type="button"
-          className={`nearby-map-toggle ${mapOpen ? 'active' : ''}`}
-          aria-expanded={mapOpen}
-          aria-controls="nearby-map-view"
-          onClick={() => setMapOpen((open) => !open)}
-        >
-          <MapPin size={14} /> {mapOpen ? 'Hide map' : 'Show map'}
-        </button>
+        <span className="nearby-radius"><Navigation size={14} /> Within 10 km</span>
       </div>
-      <div className="nearby-filters" role="group" aria-label="Filter nearby places">
-        {availableCategories.map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            className={category === item.id ? 'active' : ''}
-            aria-pressed={category === item.id}
-            onClick={() => setCategory(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      {loading && <div className="nearby-state" role="status">Finding places close to this stay…</div>}
-      {!loading && error && <div className="nearby-state nearby-error" role="alert">{error}</div>}
-      {!loading && !error && filtered.length === 0 && (
-        <div className="nearby-state">No {category === 'all' ? 'nearby places' : category} found within 10 km.</div>
-      )}
-      {!loading && !error && filtered.length > 0 && (
-        <div className="nearby-rail-shell">
-          <div className="nearby-rail" ref={railRef} tabIndex={0} aria-label="Nearby places">
-            {filtered.map((place) => {
-              const Icon = categoryIcons[place.category] || Landmark;
-              const categoryLabel = NEARBY_CATEGORIES.find((item) => item.id === place.category)?.label;
-              const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`;
-              return (
-                <article className="nearby-place-card" key={place.id}>
-                  {place.photo?.url && !failedPhotoIds.has(place.id) ? (
-                    <div className="nearby-place-photo">
-                      <img
-                        src={place.photo.url}
-                        alt=""
-                        loading="lazy"
-                        onError={() => setFailedPhotoIds((current) => new Set(current).add(place.id))}
-                      />
-                      {place.photo.attributionUrl && (
-                        <a
-                          href={place.photo.attributionUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Photo attribution for ${place.name}`}
-                          title="Photo attribution"
-                        >Photo</a>
-                      )}
-                    </div>
-                  ) : (
-                    <span className={`nearby-place-icon place-${place.category}`}><Icon size={20} /></span>
-                  )}
-                  <div>
-                    <h3>{place.name}</h3>
-                    {categoryLabel && <span className="nearby-place-category">{categoryLabel}</span>}
-                    <span>{formatDistance(place.distance)} straight-line</span>
-                  </div>
-                  <div className="nearby-place-actions">
-                    <a href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=16/${place.latitude}/${place.longitude}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${place.name} on map`}><MapPin size={14} /></a>
-                    <a href={directionsUrl} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${place.name}`}><Navigation size={14} /></a>
-                  </div>
-                </article>
-              );
-            })}
+      <div className="nearby-layout">
+        <div className="nearby-content">
+          <div className="nearby-filters" role="group" aria-label="Filter nearby places">
+            {availableCategories.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className={category === item.id ? 'active' : ''}
+                onClick={() => { setCategory(item.id); setExpanded(false); }}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-          <div className="nearby-rail-controls" aria-label="Scroll nearby places">
-            <button type="button" onClick={() => scrollRail(-1)} aria-label="Previous nearby places"><ChevronLeft size={18} /></button>
-            <button type="button" onClick={() => scrollRail(1)} aria-label="Next nearby places"><ChevronRight size={18} /></button>
-          </div>
+          {loading && <div className="nearby-state min-h-0 rounded-[14px] border-0 bg-[#f6f8fb] px-4 py-[22px] text-[13px] text-slate-500" role="status">Finding places close to this stay…</div>}
+          {!loading && error && <div className="nearby-state nearby-error min-h-0 rounded-[14px] border-0 bg-[#fdf1ef] px-4 py-[22px] text-[13px] text-[#9b4e45]" role="alert">{error}</div>}
+          {!loading && !error && filtered.length === 0 && (
+            <div className="nearby-state min-h-0 rounded-[14px] border-0 bg-[#f6f8fb] px-4 py-[22px] text-[13px] text-slate-500">No {category === 'all' ? 'nearby places' : category} found within 10 km.</div>
+          )}
+          {!loading && !error && visible.length > 0 && (
+            <>
+              <div className="nearby-list">
+                {visible.map((place) => {
+                  const Icon = categoryIcons[place.category] || Landmark;
+                  const categoryLabel = NEARBY_CATEGORIES.find((item) => item.id === place.category)?.label;
+                  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`;
+                  return (
+                    <article className="nearby-place-card" key={place.id}>
+                      <span className={`nearby-place-icon place-${place.category}`}><Icon size={18} /></span>
+                      <div>
+                        <h3>{place.name}</h3>
+                        {categoryLabel && <span className="nearby-place-category">{categoryLabel}</span>}
+                        {place.address && <p>{place.address}</p>}
+                        <span>Approx. {formatDistance(place.distance)} straight-line</span>
+                      </div>
+                      <div className="nearby-place-actions">
+                        <a href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=16/${place.latitude}/${place.longitude}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${place.name} on map`}><MapPin size={14} /></a>
+                        <a href={directionsUrl} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${place.name}`}><Navigation size={14} /></a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              {filtered.length > 6 && (
+                <button type="button" className="nearby-show-more" onClick={() => setExpanded((current) => !current)}>
+                  {expanded ? 'Show less' : `Show more (${filtered.length - 6})`}
+                </button>
+              )}
+            </>
+          )}
         </div>
-      )}
-      {mapOpen && (
-        <div className="nearby-map-wrap" id="nearby-map-view">
+        <div className="nearby-map-wrap">
           <div ref={mapElement} className="nearby-map" aria-label={`Map of ${hotelName} and nearby places`} />
           {typeof latitude === 'number' && typeof longitude === 'number' && (
             <a
@@ -256,7 +201,7 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
             </a>
           )}
         </div>
-      )}
+      </div>
       <small className="nearby-attribution">Place data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></small>
     </section>
   );

@@ -1,36 +1,171 @@
-import { Bell, Heart, LogOut, Mail, MapPin, Phone, Star, Ticket, UserRound } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import { useAuth } from '../../context/AuthContext.jsx';
+import {
+  Bell, Check, Heart, LogOut, MapPin, Star, Ticket, UserRound, LifeBuoy, ChevronRight,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { Link, useNavigate } from "react-router-dom";
+import ProfileAvatar from "../../components/ui/ProfileAvatar.jsx";
+import { useAuth } from "../../context/AuthContext.jsx";
+import { customerService } from "../../services/customerService.js";
+import { formatDate, resolveMediaUrl } from "../../utils/format.js";
+import { AccountShell } from "../components/AccountShell.jsx";
+import { listOf, profileSteps } from "../../utils/customerUtils.js";
+
+const SHORTCUTS = [
+  { to: "/bookings", icon: Ticket, title: "My bookings", text: "Check dates, status and invoices" },
+  { to: "/wishlist", icon: Heart, title: "Saved stays", text: "Hotels you saved for later" },
+  { to: "/reviews", icon: Star, title: "Reviews", text: "Rate stays you have completed" },
+  { to: "/notifications", icon: Bell, title: "Notifications", text: "Booking and account updates" },
+  { to: "/support", icon: LifeBuoy, title: "Help and support", text: "Raise or follow up a ticket" },
+];
 
 export default function AccountPage() {
-  const auth = useAuth('customer');
+  const auth = useAuth("customer");
   const navigate = useNavigate();
+  const user = auth.user;
+  const [addressCount, setAddressCount] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    customerService
+      .listAddresses()
+      .then((res) => alive && setAddressCount(listOf(res).length))
+      .catch(() => alive && setAddressCount(null));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const signOut = async () => {
     await auth.logout();
-    toast.success('You have signed out.');
-    navigate('/', { replace: true });
+    toast.success("You have signed out.");
+    navigate("/", { replace: true });
   };
-  return <section className="page-section wrap account-page">
-    <div className="content-hero"><span className="eyebrow">Your HotelUpWala</span><h1>Good to have you here, {auth.user?.name?.split(' ')[0] || 'traveller'}.</h1><p>Manage your bookings, profile, and travel preferences.</p></div>
-    <div className="account-card">
-      <div className="account-avatar">{auth.user?.name?.slice(0, 1)?.toUpperCase() || 'G'}</div>
-      <div className="account-details">
-        <h2>{auth.user?.name}</h2>
-        {auth.user?.email && <p><Mail size={16} /> {auth.user.email}</p>}
-        {auth.user?.mobile && <p><Phone size={16} /> {auth.user.mobile}</p>}
-        <p><UserRound size={16} /> Customer account</p>
+
+  const steps = profileSteps(user, addressCount ?? 0).filter(
+    (step) => step.id !== "address" || addressCount !== null,
+  );
+  const done = steps.filter((step) => step.done).length;
+  const pending = steps.filter((step) => !step.done);
+  const firstName = user?.name?.trim().split(/\s+/)[0] || "traveller";
+
+  return (
+    <AccountShell
+      title={`Welcome back, ${firstName}`}
+      description="Everything about your stays and your details, in one place."
+      actions={
+        <button className="huw-btn line sm" type="button" onClick={signOut}>
+          <LogOut size={14} /> Sign out
+        </button>
+      }
+    >
+      <div className="account-grid">
+        <article className="account-card-lg">
+          <ProfileAvatar
+            imageUrl={resolveMediaUrl(user?.profileImage?.url)}
+            name={user?.name}
+            alt={`${user?.name || "Your"} profile photo`}
+            iconSize={30}
+            className="account-card-avatar"
+          />
+          <div className="account-card-body">
+            <h2>{user?.name}</h2>
+            <dl>
+              <div>
+                <dt>Email</dt>
+                <dd>
+                  {user?.email || "Not added"}
+                  {user?.email && (
+                    <span className={`verify-chip ${user.emailVerified ? "ok" : "todo"}`}>
+                      {user.emailVerified ? "Verified" : "Not verified"}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Mobile</dt>
+                <dd>
+                  {user?.mobile ? `+91 ${user.mobile}` : "Not added"}
+                  {user?.mobile && (
+                    <span className={`verify-chip ${user.mobileVerified ? "ok" : "todo"}`}>
+                      {user.mobileVerified ? "Verified" : "Not verified"}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {user?.createdAt && (
+                <div>
+                  <dt>Member since</dt>
+                  <dd>{formatDate(user.createdAt)}</dd>
+                </div>
+              )}
+            </dl>
+            <Link className="huw-btn navy sm" to="/profile">
+              <UserRound size={14} /> Edit profile
+            </Link>
+          </div>
+        </article>
+
+        <aside className="account-card-lg account-progress" aria-label="Profile completion">
+          <h2>
+            {pending.length ? "Finish setting up" : "Your profile is complete"}
+          </h2>
+          <div
+            className="progress-bar"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={steps.length}
+            aria-valuenow={done}
+            aria-label={`${done} of ${steps.length} steps done`}
+          >
+            <span style={{ width: `${(done / steps.length) * 100}%` }} />
+          </div>
+          <p className="progress-count">
+            {done} of {steps.length} steps done
+          </p>
+          <ul className="step-list">
+            {steps.map((step) => (
+              <li key={step.id} className={step.done ? "is-done" : ""}>
+                <span className="step-mark" aria-hidden="true">
+                  {step.done && <Check size={12} />}
+                </span>
+                {step.done ? (
+                  <span>{step.label}</span>
+                ) : (
+                  <Link to={step.to}>
+                    {step.label} <ChevronRight size={13} aria-hidden="true" />
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </aside>
       </div>
-      <button className="huw-btn line" onClick={signOut}><LogOut size={16} /> Sign out</button>
-    </div>
-    <nav className="account-shortcuts" aria-label="Customer account">
-      <Link to="/bookings"><Ticket size={19} /><span><b>My bookings</b><small>View stay details and status</small></span></Link>
-      <Link to="/wishlist"><Heart size={19} /><span><b>Saved stays</b><small>Hotels saved for later</small></span></Link>
-      <Link to="/profile"><UserRound size={19} /><span><b>Profile</b><small>Update your contact details</small></span></Link>
-      <Link to="/addresses"><MapPin size={19} /><span><b>Addresses</b><small>Manage saved addresses</small></span></Link>
-      <Link to="/notifications"><Bell size={19} /><span><b>Notifications</b><small>Booking and account updates</small></span></Link>
-      <Link to="/reviews"><Star size={19} /><span><b>Reviews</b><small>Review eligible stays</small></span></Link>
-      <Link to="/support"><Mail size={19} /><span><b>Help & support</b><small>Contact our support team</small></span></Link>
-    </nav>
-  </section>;
+
+      <nav className="account-tiles" aria-label="Account shortcuts">
+        {SHORTCUTS.map(({ to, icon: Icon, title, text }) => (
+          <Link key={to} to={to}>
+            <Icon size={20} aria-hidden="true" />
+            <span>
+              <b>{title}</b>
+              <small>{text}</small>
+            </span>
+          </Link>
+        ))}
+        <Link to="/addresses">
+          <MapPin size={20} aria-hidden="true" />
+          <span>
+            <b>Addresses</b>
+            <small>
+              {addressCount === null
+                ? "Manage saved addresses"
+                : addressCount
+                  ? `${addressCount} saved`
+                  : "No address saved yet"}
+            </small>
+          </span>
+        </Link>
+      </nav>
+    </AccountShell>
+  );
 }

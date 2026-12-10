@@ -1,5 +1,4 @@
-const CACHE_PREFIX = 'hotelupwala-nearby-v3';
-const WIKIDATA_ENDPOINT = 'https://www.wikidata.org/w/api.php';
+const CACHE_PREFIX = 'hotelupwala-nearby-v2';
 
 export const NEARBY_CATEGORIES = [
   { id: 'all', label: 'All places' },
@@ -49,102 +48,6 @@ export function formatDistance(distanceKm) {
   return `${distanceKm.toFixed(distanceKm < 10 ? 1 : 0)} km`;
 }
 
-export function extractCommonsFileName(value) {
-  if (typeof value !== 'string') return '';
-  const trimmed = value.trim();
-  if (!/^File:/i.test(trimmed)) return '';
-  const cleaned = trimmed.replace(/^File:/i, '').split('|')[0].trim();
-  return cleaned || '';
-}
-
-export function commonsImageRef(value) {
-  const fileName = extractCommonsFileName(value);
-  if (!fileName || /[\r\n]/.test(fileName)) return null;
-  const encoded = encodeURIComponent(fileName).replace(/%20/g, '_');
-  return {
-    url: `https://commons.wikimedia.org/wiki/Special:Redirect/file/${encoded}?width=800`,
-    attributionUrl: `https://commons.wikimedia.org/wiki/File:${encoded}`,
-  };
-}
-
-export function extractNearbyImageRefs(tags = {}) {
-  const refs = {};
-  if (typeof tags.image === 'string') {
-    try {
-      const url = new URL(tags.image.trim());
-      if (url.protocol === 'https:' && url.hostname) refs.image = { url: url.toString(), attributionUrl: '' };
-    } catch {
-      // Invalid image URLs are deliberately ignored.
-    }
-  }
-  if (typeof tags.wikimedia_commons === 'string') {
-    const commons = commonsImageRef(tags.wikimedia_commons);
-    if (commons) refs.commons = commons;
-  }
-  if (typeof tags.wikidata === 'string') {
-    const wikidata = tags.wikidata.trim().toUpperCase();
-    if (/^Q[1-9]\d*$/.test(wikidata)) refs.wikidata = wikidata;
-  }
-  return refs;
-}
-
-export function extractP18Claims(wikidataPayload = {}) {
-  const names = {};
-  Object.entries(wikidataPayload.entities || {}).forEach(([qid, entity]) => {
-    const claims = entity?.claims?.P18;
-    if (!Array.isArray(claims)) return;
-    const fileName = claims
-      .map((claim) => claim?.mainsnak?.datavalue?.value)
-      .find((value) => typeof value === 'string' && value.trim());
-    if (fileName) names[qid] = commonsImageRef(`File:${fileName.trim()}`);
-  });
-  return names;
-}
-
-export async function resolveWikidataNearbyPhotos(qids = [], signal) {
-  const unique = [...new Set(qids.filter((qid) => /^Q[1-9]\d*$/.test(qid)))];
-  const resolved = {};
-  for (let index = 0; index < unique.length; index += 50) {
-    const batch = unique.slice(index, index + 50);
-    const params = new URLSearchParams({
-      action: 'wbgetentities',
-      ids: batch.join('|'),
-      props: 'claims',
-      format: 'json',
-      origin: '*',
-    });
-    try {
-      const response = await fetch(`${WIKIDATA_ENDPOINT}?${params.toString()}`, { signal });
-      if (!response.ok) continue;
-      const payload = await response.json();
-      Object.assign(resolved, extractP18Claims(payload));
-    } catch (error) {
-      if (error.name === 'AbortError') throw error;
-    }
-  }
-  return resolved;
-}
-
-export async function resolveNearbyPlacePhotos(places = [], signal) {
-  const wikidataIds = places
-    .map((place) => place.imageRefs?.wikidata)
-    .filter(Boolean);
-  let wikidataPhotos = {};
-  try {
-    wikidataPhotos = await resolveWikidataNearbyPhotos(wikidataIds, signal);
-  } catch (error) {
-    if (error.name === 'AbortError') throw error;
-  }
-
-  return places.map((place) => {
-    const refs = place.imageRefs || {};
-    const resolved = refs.image
-      || refs.commons
-      || (refs.wikidata ? wikidataPhotos[refs.wikidata] : null);
-    return resolved ? { ...place, photo: resolved } : place;
-  });
-}
-
 export function normalizeNearbyElements(elements = [], latitude, longitude) {
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
       !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return [];
@@ -165,7 +68,6 @@ export function normalizeNearbyElements(elements = [], latitude, longitude) {
         { latitude: placeLatitude, longitude: placeLongitude }
       );
       if (distance > 10) return null;
-      const imageRefs = extractNearbyImageRefs(tags);
       return {
         id: `${element.type}-${id}`,
         name: name.trim(),
@@ -174,7 +76,6 @@ export function normalizeNearbyElements(elements = [], latitude, longitude) {
         longitude: placeLongitude,
         distance,
         address: tags['addr:full'] || tags['addr:street'] || tags['addr:city'] || '',
-        imageRefs,
       };
     })
     .filter(Boolean)

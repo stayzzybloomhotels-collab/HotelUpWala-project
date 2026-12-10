@@ -231,6 +231,12 @@ export default function CustomerLayout() {
                   <NavLink to="/account" onClick={() => setMenuOpen(false)}>
                     <UserRound size={16} /> My Account
                   </NavLink>
+                  <NavLink to="/profile" onClick={() => setMenuOpen(false)}>
+                    <UserRound size={16} /> My Profile
+                  </NavLink>
+                  <NavLink to="/addresses" onClick={() => setMenuOpen(false)}>
+                    <MapPin size={16} /> Addresses
+                  </NavLink>
                   <NavLink to="/bookings" onClick={() => setMenuOpen(false)}>
                     <Ticket size={16} /> My Bookings
                   </NavLink>
@@ -286,6 +292,7 @@ export default function CustomerLayout() {
                         <div className="dd-m" role="menu" onClick={() => { setDdOpen(false); setMenuOpen(false); }}>
                           <Link to="/account" role="menuitem"><UserRound size={15} /> My Account</Link>
                           <Link to="/profile" role="menuitem"><UserRound size={15} /> My Profile</Link>
+                          <Link to="/addresses" role="menuitem"><MapPin size={15} /> Addresses</Link>
                           <Link to="/bookings" role="menuitem"><Ticket size={15} /> My Bookings</Link>
                           <Link to="/wishlist" role="menuitem"><Heart size={15} /> Wishlist</Link>
                           <Link to="/notifications" role="menuitem"><Bell size={15} /> Notifications</Link>

@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  haversineKm,
-  categoryForTags,
-  formatDistance,
-  normalizeNearbyElements,
-  extractNearbyImageRefs,
-  extractP18Claims,
-  extractCommonsFileName,
-} from './nearbyPlaces.js';
+import { haversineKm, categoryForTags, formatDistance, normalizeNearbyElements } from './nearbyPlaces.js';
 
 describe('nearby places utilities', () => {
   it('calculates Haversine distance and applies a strict boundary', () => {
