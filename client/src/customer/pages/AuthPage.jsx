@@ -1,11 +1,15 @@
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Eye,
   EyeOff,
+  Heart,
   KeyRound,
+  Lock,
   Mail,
   ShieldCheck,
+  Ticket,
   UserRound,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -26,6 +30,7 @@ import {
   registerCustomerSchema,
   resetPasswordSchema,
 } from "../../validations/schemas.js";
+import "../../styles/customer/auth.css";
 
 const schemaMessage = (schema, values) => {
   const result = schema.safeParse(values);
@@ -34,31 +39,59 @@ const schemaMessage = (schema, values) => {
     : result.error.issues[0]?.message || "Check the information you entered.";
 };
 
+const PERKS = [
+  { Icon: Heart, text: "Save the stays you love" },
+  { Icon: Ticket, text: "Manage every booking in one place" },
+  { Icon: ShieldCheck, text: "Secure, verified sign-in" },
+];
+
 function AuthShell({ eyebrow, title, description, children, footer }) {
   return (
-    <section className="auth-page wrap">
-      <div className="auth-art">
-        <div className="auth-art-mark">
-          <span>HU</span>
-        </div>
-        <span className="eyebrow">HotelUpWala</span>
-        <h1>Make room for a little wonder.</h1>
-        <p>Your next lovely stay is closer than you think.</p>
-        <div className="auth-art-bottom">
-          <ShieldCheck size={17} /> Trusted hotel partners, thoughtful stays.
-        </div>
-      </div>
-      <div className="auth-panel">
-        <div className="auth-panel-inner">
-          <span className="eyebrow">{eyebrow}</span>
-          <h2>{title}</h2>
-          {description && <p className="auth-intro">{description}</p>}
-          {children}
-          {footer && <div className="auth-footer">{footer}</div>}
+    <section className="au-page">
+      <div className="au-card">
+        <aside className="au-art">
+          <div className="au-art-inner">
+            <span className="au-mark">HU</span>
+            <span className="au-art-eyebrow">HotelUpWala</span>
+            <h1>Make room for a little wonder.</h1>
+            <p>Your next lovely stay is closer than you think.</p>
+            <ul className="au-perks">
+              {PERKS.map(({ Icon, text }) => (
+                <li key={text}>
+                  <span><Icon size={16} /></span>
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="au-art-bottom">
+            <ShieldCheck size={16} /> Trusted hotel partners, thoughtful stays.
+          </div>
+        </aside>
+        <div className="au-panel">
+          <div className="au-panel-inner">
+            <span className="au-eyebrow">{eyebrow}</span>
+            <h2>{title}</h2>
+            {description && <p className="au-intro">{description}</p>}
+            {children}
+            {footer && <div className="auth-footer">{footer}</div>}
+          </div>
         </div>
       </div>
     </section>
   );
+}
+
+const STRENGTH_LABELS = ["Too short", "Weak", "Okay", "Good", "Strong"];
+
+function passwordStrength(value) {
+  if (!value) return 0;
+  let score = 0;
+  if (value.length >= 8) score += 1;
+  if (/[A-Za-z]/.test(value) && /\d/.test(value)) score += 1;
+  if (value.length >= 12) score += 1;
+  if (/[^A-Za-z0-9]/.test(value)) score += 1;
+  return score;
 }
 
 function PasswordInput({
@@ -66,12 +99,15 @@ function PasswordInput({
   value,
   onChange,
   autoComplete = "new-password",
+  showStrength = false,
 }) {
   const [visible, setVisible] = useState(false);
+  const strength = passwordStrength(value);
   return (
     <label className="form-field">
       {label}
       <span className="password-input">
+        <Lock size={17} className="password-lock" />
         <input
           type={visible ? "text" : "password"}
           value={value}
@@ -87,9 +123,22 @@ function PasswordInput({
           {visible ? <EyeOff size={17} /> : <Eye size={17} />}
         </button>
       </span>
+      {showStrength && value && (
+        <span className={`au-strength level-${strength}`} aria-live="polite">
+          <span className="au-strength-bars" aria-hidden="true">
+            <i /><i /><i /><i />
+          </span>
+          <b>{STRENGTH_LABELS[strength]}</b>
+        </span>
+      )}
     </label>
   );
 }
+
+const statusLabel = (value) =>
+  value === true ? "Verified" : value === false ? "Pending" : "Not checked";
+const statusTone = (value) =>
+  value === true ? "ok" : value === false ? "pending" : "idle";
 
 export default function AuthPage({ mode }) {
   const navigate = useNavigate();
@@ -380,7 +429,7 @@ export default function AuthPage({ mode }) {
             <Link to="/forgot-password">Forgot password?</Link>
           </div>
           <button className="huw-btn auth-submit" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"}
+            {busy ? "Signing in…" : <>Sign in <ArrowRight size={17} /></>}
           </button>
         </form>
       </AuthShell>
@@ -447,6 +496,7 @@ export default function AuthPage({ mode }) {
             label="Create password"
             value={form.password}
             onChange={set("password")}
+            showStrength
           />
           <PasswordInput
             label="Confirm password"
@@ -466,7 +516,7 @@ export default function AuthPage({ mode }) {
             </span>
           </label>
           <button className="huw-btn auth-submit" disabled={busy}>
-            {busy ? "Creating account…" : "Create account"}
+            {busy ? "Creating account…" : <>Create account <ArrowRight size={17} /></>}
           </button>
           <p className="auth-hint">
             <ShieldCheck size={15} /> Your account remains pending until you
@@ -510,17 +560,23 @@ export default function AuthPage({ mode }) {
               required
             />
           </label>
-          <p className="auth-hint">
+          <p className="au-muted">
             Registered mobile: {verificationContext.maskedMobile
               || (verificationContext.mobile
                 ? `+91 ${"*".repeat(Math.max(0, verificationContext.mobile.length - 4))}${verificationContext.mobile.slice(-4)}`
                 : "Not available")}
           </p>
-          <p className="auth-hint" role="status">
-            Email status: {verificationContext.emailVerified === true ? "Verified" : verificationContext.emailVerified === false ? "Pending" : "Not checked"}.
-            {" "}Mobile status: {verificationContext.mobileVerified === true ? "Verified" : verificationContext.mobileVerified === false ? "Pending" : "Not checked"}.
-            {" "}Recommended method: {verificationContext.recommendedChannel === "mobile" && verificationContext.smsEnabled ? "Mobile OTP" : "Email"}.
-          </p>
+          <div className="au-status" role="status">
+            <span className={`au-chip ${statusTone(verificationContext.emailVerified)}`}>
+              Email: {statusLabel(verificationContext.emailVerified)}
+            </span>
+            <span className={`au-chip ${statusTone(verificationContext.mobileVerified)}`}>
+              Mobile: {statusLabel(verificationContext.mobileVerified)}
+            </span>
+            <span className="au-chip info">
+              Recommended: {verificationContext.recommendedChannel === "mobile" && verificationContext.smsEnabled ? "Mobile OTP" : "Email"}
+            </span>
+          </div>
           <button
             type="button"
             className="huw-btn auth-submit"
@@ -559,6 +615,7 @@ export default function AuthPage({ mode }) {
               <label className="form-field">
                 6-digit verification code
                 <input
+                  className="au-otp"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
@@ -661,6 +718,7 @@ export default function AuthPage({ mode }) {
           label="New password"
           value={form.password}
           onChange={set("password")}
+          showStrength
         />
         <PasswordInput
           label="Confirm new password"
