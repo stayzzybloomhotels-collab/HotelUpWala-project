@@ -1,13 +1,13 @@
 {
-  "planHash": "f911b11b68791d9c5523b8c5dd38d6205797b6238ad2588dea630eed7b9348b9",
+  "planHash": "a6d608d1e4021e7205ba4799b25221c85e64985b7ad2c446c573995e302b23b7",
   "phase": "baseline",
-  "recordedAtUtc": "2026-12-05T10:59:39.7507682Z",
+  "recordedAtUtc": "2026-12-11T09:32:03.5181128Z",
   "retryCount": 0,
   "resetBaseline": true,
   "complete": true,
   "result": {
     "setupSucceeded": true,
-    "setupDurationMs": 833,
+    "setupDurationMs": 435,
     "setupFailureOutput": null,
     "assertions": [
       {
@@ -19,38 +19,38 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": 0,
-        "outputSample": "\r\n\u003E hotelupwala-client@1.0.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v6.4.6 \u001B[32mbuilding for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 2187 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\n\u001B[2mdist/\u001B[22m\u001B[32mindex.html                                     \u001B[39m\u001B[1m\u001B[2m    1.14 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:   0.59 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotel-amargosa-r6rbeJns.jpg             \u001B[39m\u001B[1m\u001B[2m  494.89 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotelupwala-logo-D9zzi3OH.webp          \u001B[39m\u001B[1m\u001B[2m  535.58 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotel-bungalows-laos-Dw3wzW76.jpg       \u001B[39m\u001B[1m\u001B[2m  562.88 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotel-lobby-deco-canberra-BCOtnk1f.jpg  \u001B[39m\u001B[1m\u001B[2m  651.11 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotel-lobby-comfort-inn-CywXNtCX.jpg    \u001B[39m\u001B[1m\u001B[2m  679.44 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/singapore-hotel-cityscape-CLb-ueEU.jpg  \u001B[39m\u001B[1m\u001B[2m  723.47 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[35massets/index-s3KXhpgC.css                      \u001B[39m\u001B[1m\u001B[2m  117.19 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  24.08 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/index-CudMkFmc.js                       \u001B[39m\u001B[1m\u001B[33m1,016.26 kB\u001B[39m\u001B[22m\u001B[2m \u2502 gzip: 290.14 kB\u001B[22m\r\n\u001B[33m\r\n(!) Some chunks are larger than 500 kB after minification. Consider:\r\n- Using dynamic import() to code-split the application\r\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\r\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001B[39m\r\n\u001B[32m\u2713 built in 10.89s\u001B[39m\r\n",
-        "durationMs": 12425
+        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm.\r\n\r\n\u003E hotelupwala-client@1.0.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v6.4.6 \u001B[32mbuilding for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 2216 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\n\u001B[2mdist/\u001B[22m\u001B[32mindex.html                                       \u001B[39m\u001B[1m\u001B[2m    1.25 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:   0.63 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/riff-hotel-suite-2560-BsyqZqHg.jpg        \u001B[39m\u001B[1m\u001B[2m  465.85 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotel-amargosa-r6rbeJns.jpg               \u001B[39m\u001B[1m\u001B[2m  494.89 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotelupwala-logo-D9zzi3OH.webp            \u001B[39m\u001B[1m\u001B[2m  535.58 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/amantaka-luxury-suite-2560-DOVAkHCg.jpg   \u001B[39m\u001B[1m\u001B[2m  551.55 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotel-bungalows-laos-Dw3wzW76.jpg         \u001B[39m\u001B[1m\u001B[2m  562.88 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotel-lobby-deco-canberra-BCOtnk1f.jpg    \u001B[39m\u001B[1m\u001B[2m  651.11 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/hotel-lobby-comfort-inn-CywXNtCX.jpg      \u001B[39m\u001B[1m\u001B[2m  679.44 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/kruisherenhotel-room-2-2560-C6ei8rui.jpg  \u001B[39m\u001B[1m\u001B[2m  701.63 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/singapore-hotel-cityscape-CLb-ueEU.jpg    \u001B[39m\u001B[1m\u001B[2m  723.47 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[32massets/luxury-hotel-bedroom-MSVBwDm-.jpg         \u001B[39m\u001B[1m\u001B[2m1,210.07 kB\u001B[22m\u001B[1m\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[35massets/index-DIm6Xrnz.css                        \u001B[39m\u001B[1m\u001B[2m  249.99 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  52.98 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/leaflet-src-nCJKNLsd.js                   \u001B[39m\u001B[1m\u001B[2m  150.05 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  43.58 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/index-CdtWabfF.js                         \u001B[39m\u001B[1m\u001B[33m1,126.45 kB\u001B[39m\u001B[22m\u001B[2m \u2502 gzip: 321.54 kB\u001B[22m\r\n\u001B[33m\r\n(!) Some chunks are larger than 500 kB after minification. Consider:\r\n- Using dynamic import() to code-split the application\r\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\r\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001B[39m\r\n\u001B[32m\u2713 built in 10.38s\u001B[39m\r\n",
+        "durationMs": 11851
       },
       {
         "name": "lint",
         "kind": "process",
         "verificationMethod": "exit-code",
-        "passed": true,
+        "passed": false,
         "timedOut": false,
         "skipped": false,
         "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "\r\n\u003E hotelupwala-client@1.0.0 lint\r\n\u003E eslint src\r\n\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\admin\\layouts\\AdminLayout.jsx\r\n  126:45  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\admin\\pages\\DashboardPage.jsx\r\n  101:48  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\context\\AuthContext.jsx\r\n  176:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\context\\SocketContext.jsx\r\n  135:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\vendor\\components\\shared.jsx\r\n    4:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n   12:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n   16:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n  122:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n  128:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n  134:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n  138:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\vendor\\layouts\\VendorLayout.jsx\r\n   85:47  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u                                                          no-unused-vars\r\n  139:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\vendor\\pages\\DashboardPage.jsx\r\n  210:23  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n  225:30  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\vendor\\pages\\EarningsPage.jsx\r\n  106:23  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\n\u2716 16 problems (0 errors, 16 warnings)\r\n\r\n",
-        "durationMs": 3593
+        "exitCode": 1,
+        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm.\r\n\r\n\u003E hotelupwala-client@1.0.0 lint\r\n\u003E eslint src\r\n\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\admin\\layouts\\AdminLayout.jsx\r\n  126:45  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\admin\\pages\\DashboardPage.jsx\r\n  101:48  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\context\\AuthContext.jsx\r\n  176:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\context\\SocketContext.jsx\r\n  135:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\customer\\components\\AccountShell.jsx\r\n  50:50  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\customer\\pages\\AboutPage.jsx\r\n  63:29  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\customer\\pages\\AccountPage.jsx\r\n  146:37  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\customer\\pages\\AuthPage.jsx\r\n  59:29  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\customer\\pages\\HomePage.jsx\r\n  220:9   warning  \u0027heroImage\u0027 is assigned a value but never used. Allowed unused vars must match /^(?:_|[A-Z])/u  no-unused-vars\r\n  420:43  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u                          no-unused-vars\r\n  572:78  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u                          no-unused-vars\r\n  614:43  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u                          no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\customer\\pages\\HotelDetailsPage.jsx\r\n  560:66  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n  619:44  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n  670:43  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\customer\\pages\\OffersPage.jsx\r\n   91:32  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n  208:27  warning  \u0027Icon\u0027 is defined but never used. Allowed unused args must match /^_/u  no-unused-vars\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\customer\\utils\\nearbyPlaces.test.js\r\n  41:12  error  \u0027extractNearbyImageRefs\u0027 is not defined  no-undef\r\n  51:12  error  \u0027extractNearbyImageRefs\u0027 is not defined  no-undef\r\n  52:12  error  \u0027extractCommonsFileName\u0027 is not defined  no-undef\r\n  56:22  error  \u0027extractP18Claims\u0027 is not defined        no-undef\r\n\r\nD:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client\\src\\vendor\\components\\shared.jsx\r\n    4:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n   12:17  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components\r\n   16:17  warning  Fast refresh only \n\u2026[truncated]",
+        "durationMs": 4309
       },
       {
         "name": "tests-pass",
         "kind": "process",
         "verificationMethod": "test-results",
-        "passed": true,
+        "passed": false,
         "timedOut": false,
         "skipped": false,
         "skippedReason": null,
-        "exitCode": 0,
-        "outputSample": "\r\n\u003E hotelupwala-client@1.0.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.2 D:/HotelUpWala/HotelUpWala-Backend/hotelupwala/client\r\n\r\n\r\n Test Files  10 passed (10)\r\n      Tests  34 passed (34)\r\n   Start at  16:29:35\r\n   Duration  3.80s (import 63%, transform 32%, tests 3%, worker 3%)\r\n\r\n    Isolate  10 workers spawned \u00B7 ~942ms startup each (spawn \u002B environment, per file)\r\n             at least ~404ms faster with isolate: false \u2014 reuses workers across files instead of one per file\r\n\r\n",
-        "durationMs": 5390,
+        "exitCode": 1,
+        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm.\r\n\r\n\u003E hotelupwala-client@1.0.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.2 D:/HotelUpWala/HotelUpWala-Backend/hotelupwala/client\r\n\r\n \u276F src/customer/utils/nearbyPlaces.test.js (6 tests | 2 failed) 29ms\r\n   \u276F nearby places utilities (6)\r\n     \u00D7 maps only verified HTTPS, Commons file, and exact Wikidata image references 9ms\r\n     \u00D7 extracts P18 values and creates Commons thumbnail attribution helpers 2ms\r\n \u276F src/utils/customerUtils.test.js (0 test)\r\n \u276F src/customer/utils/roomGuests.test.js (12 tests | 1 failed) 44ms\r\n   \u276F room-wise guest selection (12)\r\n     \u00D7 allocates legacy aggregate totals across two rooms without losing counts 23ms\r\n\r\n\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF Failed Suites 1 \u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\r\n\r\n FAIL  src/utils/customerUtils.test.js [ src/utils/customerUtils.test.js ]\r\nError: No test suite found in file D:/HotelUpWala/HotelUpWala-Backend/hotelupwala/client/src/utils/customerUtils.test.js\r\n\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF[1/4]\u23AF\r\n\r\n\r\n\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF Failed Tests 3 \u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\r\n\r\n FAIL  src/customer/utils/nearbyPlaces.test.js \u003E nearby places utilities \u003E maps only verified HTTPS, Commons file, and exact Wikidata image references\r\nReferenceError: extractNearbyImageRefs is not defined\r\n \u276F src/customer/utils/nearbyPlaces.test.js:41:5\r\n     39|\r\n     40|   it(\u0027maps only verified HTTPS, Commons file, and exact Wikidata image\u2026\r\n     41|     expect(extractNearbyImageRefs({\r\n       |     ^\r\n     42|       image: \u0027https://commons.wikimedia.org/wiki/Special:Redirect/file\u2026\r\n     43|       wikimedia_commons: \u0027File:Place hall.jpg\u0027,\r\n\r\n\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF[2/4]\u23AF\r\n\r\n FAIL  src/customer/utils/nearbyPlaces.test.js \u003E nearby places utilities \u003E extracts P18 values and creates Commons thumbnail attribution helpers\r\nReferenceError: extractP18Claims is not defined\r\n \u276F src/customer/utils/nearbyPlaces.test.js:56:22\r\n     54|\r\n     55|   it(\u0027extracts P18 values and creates Commons thumbnail attribution he\u2026\r\n     56|     const resolved = extractP18Claims({\r\n       |                      ^\r\n     57|       entities: {\r\n     58|         Q42: {\r\n\r\n\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF[3/4]\u23AF\r\n\r\n FAIL  src/customer/utils/roomGuests.test.js \u003E room-wise guest selection \u003E allocates legacy aggregate totals across two rooms without losing counts\r\nAssertionError: expected [ { adults: 3, children: \u002B0 }, \u2026(1) ] to deeply equal [ { adults: 2, children: 1 }, \u2026(1) ]\r\n\r\n- Expected\r\n\u002B Received\r\n\r\n  [\r\n    {\r\n-     \u0022adults\u0022: 2,\r\n-     \u0022children\u0022: 1,\r\n\u002B     \u0022adults\u0022: 3,\r\n\u002B     \u0022children\u0022: 0,\r\n    },\r\n    {\r\n-     \u0022adults\u0022: 2,\r\n-     \u0022children\u0022: 0,\r\n\u002B     \u0022adults\u0022: 1,\r\n\u002B     \u0022children\u0022: 1,\r\n    },\r\n  ]\r\n\r\n \u276F src/customer/utils/roomGuests.test.js:16:19\r\n     14|   it(\u0027allocates legacy aggregate totals across two rooms without losin\u2026\r\n     15|     const rooms = parseRoomGuests(undefined, { rooms: \u00272\u0027, adults: \u00274\u0027\u2026\r\n     16|     expect(rooms).toEqual([{ adults: 2, children: 1 }, { adults: 2, ch\u2026\r\n       |                   ^\r\n     17|     expect(getRoomGuestTotals(rooms)).toEqual({ adults: 4, children: 1\u2026\r\n     18|   });\r\n\r\n\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF\u23AF[4/4]\u23AF\r\n\r\n\r\n Test Files  3 failed | 14 passed (17)\r\n      Tests  3 failed | 62 passed (65)\r\n   Start at  15:01:56\r\n   Duration  5.52s (transform 63%, import 33%, tests 2%, worker 2%)\r\n\r\n    Isolate  17 workers spawned \u00B7 ~523ms startup each (spawn \u002B environment, per file)\r\n             at least ~748ms faster with isolate: false \u2014 reuses workers across files instead of one per file\r\n\r\n",
+        "durationMs": 7701,
         "testResults": {
           "testFramework": "vitest",
           "runnerDetectedFrom": "package_json",
-          "testsTotal": 34,
-          "testsPassed": 34,
-          "testsFailed": 0,
+          "testsTotal": 65,
+          "testsPassed": 62,
+          "testsFailed": 3,
           "testsSkipped": 0,
           "parseFailed": false
         }
@@ -64,25 +64,37 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": null,
-        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n    \u003Ctitle\u003EHotelUpWala \u2014 Discover Stays. Book Comfort. Travel Better.\u003C/title\u003E\n    \u003Cmeta name=\u0022description\u0022 content=\u0022Multi-vendor hotel booking marketplace across India. Discover trusted partner stays with transparent pricing and instant booking.\u0022 /\u003E\n    \u003Clink rel=\u0022preconnect\u0022 href=\u0022https://fonts.googleapis.com\u0022 /\u003E\n    \u003Clink rel=\u0022preconnect\u0022 href=\u0022https://fonts.gstatic.com\u0022 crossorigin /\u003E\n    \u003Clink\n      href=\u0022https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700\u0026family=Playfair\u002BDisplay:wght@600;700\u0026display=swap\u0022\n      rel=\u0022stylesheet\u0022\n    /\u003E\n    \u003Clink\n      rel=\u0022stylesheet\u0022\n      href=\u0022https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css\u0022\n    /\u003E\n  \u003C/head\u003E\n  \u003Cbody\u003E\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n    \u003Cscript src=\u0022https://checkout.razorpay.com/v1/checkout.js\u0022 async\u003E\u003C/script\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx\u0022\u003E\u003C/script\u003E\n  \u003C/body\u003E\n\u003C/html\u003E\n",
-        "durationMs": 73
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n    \u003Ctitle\u003EHotelUpWala \u2014 Discover Stays. Book Comfort. Travel Better.\u003C/title\u003E\n    \u003Clink rel=\u0022icon\u0022 type=\u0022image/png\u0022 href=\u0022/favicon.png\u0022 /\u003E\n    \u003Clink rel=\u0022apple-touch-icon\u0022 href=\u0022/favicon.png\u0022 /\u003E\n    \u003Cmeta name=\u0022description\u0022 content=\u0022Multi-vendor hotel booking marketplace across India. Discover trusted partner stays with transparent pricing and instant booking.\u0022 /\u003E\n    \u003Clink rel=\u0022preconnect\u0022 href=\u0022https://fonts.googleapis.com\u0022 /\u003E\n    \u003Clink rel=\u0022preconnect\u0022 href=\u0022https://fonts.gstatic.com\u0022 crossorigin /\u003E\n    \u003Clink\n      href=\u0022https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700\u0026family=Playfair\u002BDisplay:wght@600;700\u0026display=swap\u0022\n      rel=\u0022stylesheet\u0022\n    /\u003E\n    \u003Clink\n      rel=\u0022stylesheet\u0022\n      href=\u0022https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css\u0022\n    /\u003E\n  \u003C/head\u003E\n  \u003Cbody\u003E\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n    \u003Cscript src=\u0022https://checkout.razorpay.com/v1/checkout.js\u0022 async\u003E\u003C/script\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx\u0022\u003E\u003C/script\u003E\n  \u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\nnpm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm.\r\n\r\n\u003E hotelupwala-client@1.0.0 dev\r\n\u003E vite --host 127.0.0.1 --port 5174 --strictPort\r\n\r\n\u001B[2m3:02:02 pm\u001B[22m \u001B[36m\u001B[1m[vite]\u001B[22m\u001B[39m \u001B[90m\u001B[2m(client)\u001B[22m\u001B[39m Re-optimizing dependencies because lockfile has changed\r\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v6.4.6\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m483\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://127.0.0.1:\u001B[1m5174\u001B[22m/\u001B[39m\r\n",
+        "durationMs": 1697
       }
     ],
     "executions": [
       {
         "source": "setup[0]",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
         "args": [
           "--version"
         ],
         "cwd": "D:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client",
         "env": {},
         "prependPath": [],
-        "platform": "win32"
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v24.9.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.6.0",
+        "cleanup": {
+          "RootProcessId": 19388,
+          "Completed": true,
+          "ProcessesObserved": 5,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
       },
       {
         "source": "production-build",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
         "args": [
           "run",
           "build"
@@ -90,11 +102,23 @@
         "cwd": "D:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client",
         "env": {},
         "prependPath": [],
-        "platform": "win32"
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v24.9.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.6.0",
+        "cleanup": {
+          "RootProcessId": 16800,
+          "Completed": true,
+          "ProcessesObserved": 12,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
       },
       {
         "source": "lint",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
         "args": [
           "run",
           "lint"
@@ -102,22 +126,46 @@
         "cwd": "D:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client",
         "env": {},
         "prependPath": [],
-        "platform": "win32"
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v24.9.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.6.0",
+        "cleanup": {
+          "RootProcessId": 3308,
+          "Completed": true,
+          "ProcessesObserved": 7,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
       },
       {
         "source": "tests-pass",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
         "args": [
           "test"
         ],
         "cwd": "D:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client",
         "env": {},
         "prependPath": [],
-        "platform": "win32"
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v24.9.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.6.0",
+        "cleanup": {
+          "RootProcessId": 15568,
+          "Completed": true,
+          "ProcessesObserved": 30,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
       },
       {
         "source": "home-route-200",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
         "args": [
           "run",
           "dev",
@@ -131,7 +179,19 @@
         "cwd": "D:\\HotelUpWala\\HotelUpWala-Backend\\hotelupwala\\client",
         "env": {},
         "prependPath": [],
-        "platform": "win32"
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v24.9.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.6.0",
+        "cleanup": {
+          "RootProcessId": 20616,
+          "Completed": true,
+          "ProcessesObserved": 12,
+          "ProcessesTerminated": 6,
+          "Failure": null
+        }
       }
     ]
   }
