@@ -1,14 +1,62 @@
-import { ArrowLeft, ArrowRight, Building2, ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  ArrowLeft, ArrowRight, Building2, CalendarCheck, ChevronDown, Eye, EyeOff, Lock, Mail,
+  Phone, ShieldCheck, Tag, TrendingUp, UserRound,
+} from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { authApi } from '../../services/authService.js';
 import { extractError } from '../../utils/format.js';
 import { Field } from '../components/shared.jsx';
+import { buildVendorRegisterPayload } from '../utils/registerPayload.js';
 import BrandMark from '../../components/ui/BrandMark.jsx';
 import { CUSTOMER_PORTAL_URL } from '../../utils/constants.js';
+import heroImage from '../../assets/customer/hotel-lobby-deco-canberra.jpg';
 import '../../styles/vendor/layout.css';
+import '../../styles/vendor/auth.css';
+
+const HERO_FEATURES = [
+  { icon: CalendarCheck, label: 'Online Bookings' },
+  { icon: Tag, label: 'Smart Rate Management' },
+  { icon: TrendingUp, label: 'Business Growth' },
+  { icon: ShieldCheck, label: 'Secure & Reliable' },
+];
+
+/** Input with a leading icon and an optional show/hide button for passwords. */
+function IconField({ label, icon: Icon, type = 'text', value, onChange, revealable, ...props }) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="pa-field">
+      <label htmlFor={id} className="pa-label">
+        {label}
+        {props.required && <span aria-hidden="true"> *</span>}
+      </label>
+      <div className="pa-control">
+        <Icon size={19} aria-hidden="true" />
+        <input
+          id={id}
+          type={revealable && shown ? 'text' : type}
+          value={value ?? ''}
+          onChange={(event) => onChange?.(event.target.value)}
+          {...props}
+        />
+        {revealable && (
+          <button
+            type="button"
+            className="pa-eye"
+            onClick={() => setShown((current) => !current)}
+            aria-label={shown ? 'Hide password' : 'Show password'}
+            aria-pressed={shown}
+          >
+            {shown ? <Eye size={19} /> : <EyeOff size={19} />}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const fieldValue = (event) =>
   event.target.type === 'checkbox' ? event.target.checked : event.target.value;
@@ -39,8 +87,6 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
   const [codeRequested, setCodeRequested] = useState(false);
   const [verificationMessage, setVerificationMessage] = useState('');
   const [values, setValues] = useState({
-    name: '',
-    ownerName: '',
     email: '',
     mobile: '',
     businessName: '',
@@ -98,17 +144,7 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
       }
       if (mode === 'register') {
         if (!values.acceptTerms) throw new Error('Please accept the terms and conditions.');
-        const data = await authApi.register('vendor', {
-          name: values.name.trim(),
-          ownerName: values.ownerName.trim() || values.name.trim(),
-          email: values.email.trim(),
-          mobile: values.mobile.trim(),
-          password: values.password,
-          businessName: values.businessName.trim(),
-          businessEmail: values.businessEmail.trim() || undefined,
-          businessMobile: values.businessMobile.trim() || undefined,
-          acceptTerms: true,
-        });
+        const data = await authApi.register('vendor', buildVendorRegisterPayload(values));
         toast.success(data?.message || 'Registration successful. Verification is pending.');
         const verification = {
           email: data?.user?.email || values.email.trim(),
@@ -262,65 +298,64 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
     : <Link to="/vendor/login">Sign in</Link>;
 
   const subtitle = register
-    ? 'Create your partner account. A few quick details are all we need to get started.'
+    ? 'Create your partner account and start getting bookings.'
     : verify
       ? 'Choose an available method to verify your partner account.'
       : forgot
         ? 'Enter your partner account email to receive reset instructions.'
         : reset
           ? 'Enter your reset token and choose a new password.'
-          : 'Sign in to manage your properties, reservations and payouts.';
+          : 'Login to manage your hotel, bookings & rates';
+
+  const heading = register
+    ? 'Register Your Hotel'
+    : verify
+      ? 'Confirm it’s you'
+      : forgot
+        ? 'Forgot password'
+        : reset
+          ? 'Reset password'
+          : 'Hotel Partner Login';
 
   return (
-    <div className="vendor-auth-page">
-      <aside className="vendor-auth-aside">
-        <a href={CUSTOMER_PORTAL_URL || '/'} className="vendor-brand">
-          <BrandMark className="vendor-brand-mark" alt="" />
-          <span className="vendor-brand-copy">
-            <b>hotelupwala</b>
-            <small>PARTNER PORTAL</small>
-          </span>
+    <div className="vendor-auth-page partner-auth" style={{ '--pa-hero': `url(${heroImage})` }}>
+      <aside className="pa-hero">
+        <a href={CUSTOMER_PORTAL_URL || '/'} className="pa-back-site">
+          <ArrowLeft size={14} aria-hidden="true" /> Back to HotelUpWala
         </a>
-        <div className="vendor-auth-message">
-          <span className="vendor-eyebrow">A better way to host</span>
-          <h1>Your place in the spotlight.</h1>
-          <p>
-            One calm, considered workspace to share your property with travellers and run your
-            hospitality business.
-          </p>
+        <div className="pa-hero-copy">
+          <h1>
+            <span>Your Hotel.</span>
+            <span className="gold">Your Business.</span>
+            <span>More Bookings.</span>
+          </h1>
+          <i className="pa-swoosh" aria-hidden="true" />
         </div>
-        <div className="vendor-auth-aside-foot">
-          <ShieldCheck size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} /> Secure partner
-          access
-        </div>
+        <ul className="pa-features" aria-label="Partner benefits">
+          {HERO_FEATURES.map(({ icon: Icon, label }) => (
+            <li key={label}>
+              <Icon size={30} strokeWidth={1.5} aria-hidden="true" />
+              <span>{label}</span>
+            </li>
+          ))}
+        </ul>
+        <small className="pa-credit">Photo: Deco Hotel lobby, Canberra (CC BY-SA 4.0)</small>
       </aside>
       <main className="vendor-auth-main">
-        <div className="vendor-auth-form-wrap">
+        <div className="vendor-auth-form-wrap pa-card">
+          <div className="pa-logo">
+            <BrandMark className="pa-logo-mark" alt="" />
+            <span className="pa-wordmark">
+              Hotel<b>UpWala</b>
+            </span>
+            <small>Partner Portal</small>
+          </div>
           {(verify || forgot || reset) && (
             <div className="vendor-auth-back">
               <ArrowLeft size={14} /> {vendorLoginLink}
             </div>
           )}
-          <span className="vendor-eyebrow">
-            {register
-              ? 'Become a partner'
-              : verify
-                ? 'Almost there'
-                : forgot || reset
-                  ? 'Account recovery'
-                  : 'Partner sign in'}
-          </span>
-          <h2>
-            {register
-              ? 'List your property.'
-              : verify
-                ? 'Confirm it’s you.'
-                : forgot
-                  ? 'Forgot password.'
-                  : reset
-                    ? 'Reset password.'
-                    : 'Good to see you again.'}
-          </h2>
+          <h2>{heading}</h2>
           <p>{subtitle}</p>
           {mode === 'login' && query.get('registered') === '1' && (
             <div className="v-alert success" role="status">
@@ -337,70 +372,68 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
           <form className="vendor-auth-form" onSubmit={submit}>
             {register && (
               <>
-                <Field
-                  label="Business / property name"
+                <IconField
+                  label="Hotel / property name"
+                  icon={Building2}
                   value={values.businessName}
                   onChange={update('businessName')}
                   placeholder="e.g. The Willow House"
                   required
                   autoComplete="organization"
                 />
-                <div className="v-form-grid">
-                  <Field
-                    label="Account holder name"
-                    value={values.name}
-                    onChange={update('name')}
-                    placeholder="Your full name"
-                    required
-                    autoComplete="name"
-                  />
-                  <Field
-                    label="Owner name (if different)"
-                    value={values.ownerName}
-                    onChange={update('ownerName')}
-                    placeholder="Optional"
-                  />
-                  <Field
-                    label="Personal email"
-                    value={values.email}
-                    onChange={update('email')}
-                    type="email"
-                    placeholder="you@business.com"
-                    required
-                    autoComplete="email"
-                  />
-                  <Field
-                    label="Mobile number"
-                    value={values.mobile}
-                    onChange={update('mobile')}
-                    type="tel"
-                    placeholder="10-digit mobile number"
-                    required
-                    autoComplete="tel"
-                  />
-                  <Field
-                    label="Business email (optional)"
-                    value={values.businessEmail}
-                    onChange={update('businessEmail')}
-                    type="email"
-                    placeholder="reservations@business.com"
-                  />
-                  <Field
-                    label="Business mobile (optional)"
-                    value={values.businessMobile}
-                    onChange={update('businessMobile')}
-                    type="tel"
-                    placeholder="Business contact number"
-                  />
-                </div>
-                <Field
+                <IconField
+                  label="Email"
+                  icon={Mail}
+                  type="email"
+                  value={values.email}
+                  onChange={update('email')}
+                  placeholder="you@business.com"
+                  required
+                  autoComplete="email"
+                />
+                <IconField
+                  label="Mobile number"
+                  icon={Phone}
+                  type="tel"
+                  value={values.mobile}
+                  onChange={update('mobile')}
+                  placeholder="10-digit mobile number"
+                  required
+                  autoComplete="tel"
+                />
+                <IconField
                   label="Create password"
+                  icon={Lock}
                   value={values.password}
                   onChange={update('password')}
                   type="password"
+                  revealable
                   required
                   autoComplete="new-password"
                 />
+                <details className="pa-more">
+                  <summary>
+                    Add business contact details (optional) <ChevronDown size={15} aria-hidden="true" />
+                  </summary>
+                  <div className="pa-more-body">
+                    <IconField
+                      label="Business email"
+                      icon={Mail}
+                      type="email"
+                      value={values.businessEmail}
+                      onChange={update('businessEmail')}
+                      placeholder="reservations@business.com"
+                    />
+                    <IconField
+                      label="Business mobile"
+                      icon={Phone}
+                      type="tel"
+                      value={values.businessMobile}
+                      onChange={update('businessMobile')}
+                      placeholder="Business contact number"
+                    />
+                  </div>
+                </details>
                 <label className="v-inline">
                   <input
                     type="checkbox"
@@ -419,26 +452,28 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
             )}
             {mode === 'login' && (
               <>
-                <Field
-                  label="Email or mobile number"
+                <IconField
+                  label="Mobile Number / Email"
+                  icon={UserRound}
                   value={values.identifier}
                   onChange={update('identifier')}
-                  placeholder="you@business.com or mobile"
+                  placeholder="Enter mobile number or email"
                   required
                   autoComplete="username"
                 />
-                <Field
+                <IconField
                   label="Password"
+                  icon={Lock}
                   value={values.password}
                   onChange={update('password')}
                   type="password"
+                  revealable
+                  placeholder="Enter password"
                   required
                   autoComplete="current-password"
                 />
-                <div style={{ textAlign: 'right', fontSize: 12 }}>
-                  <Link to="/vendor/forgot-password" className="v-link">
-                    Forgot password?
-                  </Link>
+                <div className="pa-forgot">
+                  <Link to="/vendor/forgot-password">Forgot Password?</Link>
                 </div>
               </>
             )}
@@ -554,7 +589,7 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
                 'Please wait…'
               ) : register ? (
                 <>
-                  <Building2 size={16} /> Create partner account
+                  <Building2 size={16} /> Register Your Hotel
                 </>
               ) : verify ? (
                 <>
@@ -565,9 +600,7 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
               ) : reset ? (
                 'Reset password'
               ) : (
-                <>
-                  Sign in to workspace <ArrowRight size={15} />
-                </>
+                'Login'
               )}
             </button>}
             {verify && codeRequested && (
@@ -608,7 +641,10 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
               </>
             ) : (
               <>
-                New to HotelUpWala? <Link to="/vendor/register">Create your partner account</Link>
+                <div className="pa-or" aria-hidden="true">
+                  <span>OR</span>
+                </div>
+                New Partner? <Link to="/vendor/register">Register Your Hotel</Link>
               </>
             )}
           </div>

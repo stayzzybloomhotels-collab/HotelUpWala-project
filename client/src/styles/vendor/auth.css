@@ -1,0 +1,412 @@
+/* Partner portal sign-in / register / recovery screens */
+.partner-auth {
+  --pa-navy: #0a1f66;
+  --pa-navy-deep: #07163f;
+  --pa-gold: #d9a63f;
+  --pa-blue: #1558d6;
+  --pa-line: #d6def0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(400px, 0.92fr);
+  min-height: 100vh;
+  background:
+    linear-gradient(90deg, #06123a00 0%, #06123a66 45%, #06123aa8 100%),
+    linear-gradient(180deg, #06123a40 0%, #06123a99 55%, #0a1f66f2 100%),
+    var(--pa-hero) center / cover no-repeat,
+    var(--pa-navy-deep);
+  font-family: "Poppins", Manrope, sans-serif;
+}
+.partner-auth > * {
+  min-width: 0;
+}
+
+/* Left hero */
+.partner-auth .pa-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 34px clamp(26px, 5vw, 72px) 30px;
+  background: none;
+  color: #fff;
+}
+.partner-auth .pa-hero:after {
+  display: none;
+}
+.pa-back-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 7px 13px;
+  border: 1px solid #ffffff3d;
+  border-radius: 20px;
+  background: #06123a59;
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+}
+.pa-back-site:hover {
+  background: #06123a99;
+}
+.pa-hero-copy {
+  margin-top: auto;
+}
+.pa-hero-copy h1 {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: #fff;
+  font:
+    700 clamp(36px, 4.6vw, 62px)/1.12 "Poppins",
+    sans-serif;
+  letter-spacing: -1.2px;
+  text-shadow: 0 3px 22px #00000066;
+}
+.pa-hero-copy h1 .gold {
+  color: var(--pa-gold);
+}
+.pa-swoosh {
+  display: block;
+  width: min(430px, 80%);
+  height: 4px;
+  margin-top: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--pa-gold), #d9a63f00);
+}
+.pa-features {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pa-features li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px;
+  border-left: 1px solid #ffffff40;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+}
+.pa-features li:first-child {
+  border-left: 0;
+}
+.pa-credit {
+  color: #ffffff8c;
+  font-size: 10px;
+}
+
+/* Right card */
+.partner-auth .vendor-auth-main {
+  padding: clamp(20px, 3vw, 40px);
+}
+.partner-auth .pa-card {
+  width: min(520px, 100%);
+  padding: clamp(26px, 3.4vw, 44px) clamp(22px, 3.4vw, 46px) 30px;
+  border-radius: 28px;
+  background: #f9fafe;
+  box-shadow: 0 30px 80px #040c2c80;
+}
+.pa-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 26px;
+  text-align: center;
+}
+.pa-logo .pa-logo-mark {
+  width: auto;
+  height: 54px;
+  max-width: 120px;
+  object-fit: contain;
+}
+.pa-wordmark {
+  margin-top: 2px;
+  color: var(--pa-navy);
+  font:
+    700 31px/1.1 "Poppins",
+    sans-serif;
+  letter-spacing: -0.6px;
+}
+.pa-wordmark b {
+  color: var(--pa-navy);
+  font-weight: 700;
+}
+.pa-logo small {
+  margin-top: 3px;
+  color: #4a5878;
+  font-size: 15px;
+}
+.partner-auth .pa-card h2 {
+  margin: 0 0 4px;
+  color: var(--pa-navy);
+  font:
+    700 26px/1.2 "Poppins",
+    sans-serif;
+  letter-spacing: -0.4px;
+}
+.partner-auth .pa-card > p {
+  margin: 0 0 24px;
+  color: #56637f;
+  font-size: 14px;
+}
+.partner-auth .vendor-auth-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.pa-more-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Icon fields */
+.pa-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pa-label {
+  color: #111a33;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pa-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 0 14px;
+  border: 1.5px solid var(--pa-line);
+  border-radius: 12px;
+  background: #fff;
+  color: #31405f;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.pa-control:focus-within {
+  border-color: var(--pa-blue);
+  box-shadow: 0 0 0 4px #1558d61f;
+}
+.pa-control svg {
+  flex: 0 0 auto;
+}
+.pa-control input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #1a2440;
+  font: 400 15px "Poppins", sans-serif;
+}
+.pa-control input::placeholder {
+  color: #66728e;
+}
+.pa-eye {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #31405f;
+  cursor: pointer;
+}
+.pa-eye:hover {
+  background: #eef2fb;
+}
+.pa-eye:focus-visible,
+.partner-auth a:focus-visible,
+.pa-more summary:focus-visible {
+  outline: 2px solid var(--pa-blue);
+  outline-offset: 2px;
+}
+.pa-forgot {
+  margin-top: -6px;
+  text-align: right;
+}
+.pa-forgot a {
+  color: var(--pa-blue);
+  font-size: 14px;
+  font-weight: 500;
+}
+.pa-forgot a:hover,
+.vendor-auth-links a:hover {
+  text-decoration: underline;
+}
+
+/* Optional business details */
+.pa-more {
+  border: 1px dashed var(--pa-line);
+  border-radius: 12px;
+  background: #fff;
+}
+.pa-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  color: #31405f;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.pa-more summary::-webkit-details-marker {
+  display: none;
+}
+.pa-more[open] summary svg {
+  transform: rotate(180deg);
+}
+.pa-more-body {
+  display: grid;
+  gap: 14px;
+  padding: 2px 14px 16px;
+}
+
+/* Buttons and links */
+.partner-auth .vendor-auth-form .v-btn {
+  min-height: 56px;
+  margin-top: 4px;
+  border-radius: 12px;
+  background: var(--pa-navy);
+  box-shadow: 0 10px 22px #0a1f6640;
+  font: 600 18px "Poppins", sans-serif;
+}
+.partner-auth .vendor-auth-form .v-btn:hover:not(:disabled) {
+  background: #0d2a8a;
+}
+.partner-auth .vendor-auth-form .v-btn:focus-visible {
+  outline: 3px solid #1558d680;
+  outline-offset: 2px;
+}
+.partner-auth .vendor-auth-form .text-button {
+  color: var(--pa-blue);
+  font-size: 14px;
+}
+.partner-auth .v-inline {
+  color: #3d4967;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.partner-auth .v-inline a {
+  color: var(--pa-blue);
+  font-weight: 500;
+}
+.partner-auth .vendor-auth-links {
+  margin-top: 22px;
+  color: #4a5878;
+  font-size: 15px;
+}
+.partner-auth .vendor-auth-links a {
+  color: var(--pa-blue);
+  font-weight: 700;
+}
+.pa-or {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  color: #3d4967;
+  font-size: 14px;
+}
+.pa-or:before,
+.pa-or:after {
+  flex: 1;
+  height: 1px;
+  background: var(--pa-line);
+  content: "";
+}
+.partner-auth .vendor-auth-back a {
+  color: var(--pa-blue);
+}
+.partner-auth .vendor-auth-back {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+/* Fields used by verify / forgot / reset */
+.partner-auth .v-field {
+  color: #111a33;
+  font-size: 14px;
+  font-weight: 600;
+}
+.partner-auth .v-field input {
+  min-height: 54px;
+  padding: 0 14px;
+  border: 1.5px solid var(--pa-line);
+  border-radius: 12px;
+  font-size: 15px;
+}
+.partner-auth .v-field input:focus {
+  border-color: var(--pa-blue);
+  box-shadow: 0 0 0 4px #1558d61f;
+}
+.partner-auth .v-alert {
+  border-radius: 12px;
+}
+
+@media (max-width: 980px) {
+  .partner-auth {
+    grid-template-columns: minmax(0, 1fr);
+    background:
+      linear-gradient(180deg, #06123a99 0%, #0a1f66f2 70%),
+      var(--pa-hero) center / cover no-repeat,
+      var(--pa-navy-deep);
+  }
+  .partner-auth .pa-hero {
+    gap: 18px;
+    padding: 22px 22px 6px;
+  }
+  .pa-hero-copy h1 {
+    font-size: clamp(28px, 7.4vw, 38px);
+    letter-spacing: -0.6px;
+  }
+  .pa-swoosh {
+    margin-top: 10px;
+  }
+  .pa-features {
+    display: none;
+  }
+  .pa-credit {
+    display: none;
+  }
+  .partner-auth .vendor-auth-main {
+    padding: 14px 14px 28px;
+  }
+  .partner-auth .pa-card {
+    border-radius: 24px;
+  }
+}
+@media (max-width: 480px) {
+  .pa-wordmark {
+    font-size: 26px;
+  }
+  .partner-auth .pa-card h2 {
+    font-size: 22px;
+  }
+  .pa-control {
+    min-height: 50px;
+  }
+  .partner-auth .vendor-auth-form .v-btn {
+    min-height: 52px;
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa-control,
+  .partner-auth .vendor-auth-form .v-btn {
+    transition: none;
+  }
+}
