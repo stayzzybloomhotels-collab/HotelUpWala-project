@@ -122,6 +122,42 @@
   display: grid;
   gap: 4px;
 }
+.vendor-nav-group {
+  margin-bottom: 3px;
+}
+.vendor-nav-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 0 11px;
+  color: #8398ac;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.15px;
+  list-style: none;
+  text-transform: uppercase;
+}
+.vendor-nav-group summary::-webkit-details-marker {
+  display: none;
+}
+.vendor-nav-group summary svg {
+  transition: transform 0.16s ease;
+}
+.vendor-nav-group[open] summary svg {
+  transform: rotate(180deg);
+}
+.vendor-nav-group > div {
+  display: grid;
+  gap: 3px;
+  padding-top: 2px;
+}
+.vendor-nav-group .vendor-nav-link {
+  min-height: 38px;
+  padding-left: 20px;
+  font-size: 11.5px;
+}
 .vendor-nav-link {
   position: relative;
   display: flex;
@@ -730,6 +766,76 @@
   color: #536377;
   background: #fff;
 }
+.v-calendar-scroll {
+  overflow-x: auto;
+  padding: 8px 0 12px;
+}
+.v-calendar-grid {
+  display: grid;
+  grid-template-columns: 150px repeat(var(--calendar-days), minmax(118px, 1fr));
+  min-width: calc(150px + var(--calendar-days) * 118px);
+  border-top: 1px solid var(--v-line);
+  border-left: 1px solid var(--v-line);
+}
+.v-calendar-row {
+  display: contents;
+}
+.v-calendar-room,
+.v-calendar-date,
+.v-calendar-cell {
+  min-height: 74px;
+  padding: 10px;
+  border-right: 1px solid var(--v-line);
+  border-bottom: 1px solid var(--v-line);
+  background: #fff;
+}
+.v-calendar-room {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--v-navy);
+  font-size: 11px;
+}
+.v-calendar-room small {
+  color: #8b97a5;
+  font-size: 9.5px;
+}
+.v-calendar-date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #657487;
+  background: #fafbfd;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-align: center;
+}
+.v-calendar-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  border-top: 0;
+  border-left: 0;
+  color: #405166;
+  text-align: left;
+}
+.v-calendar-cell:hover {
+  background: #fff8f3;
+}
+.v-calendar-cell.closed {
+  background: #fff2f1;
+}
+.v-calendar-cell b {
+  color: var(--v-navy);
+  font-size: 10.5px;
+}
+.v-calendar-cell span,
+.v-calendar-cell small {
+  color: #7d8997;
+  font-size: 9.5px;
+}
 .v-alert {
   margin-bottom: 16px;
   padding: 12px 14px;
@@ -775,6 +881,7 @@
 .vendor-app.is-collapsed .vendor-workspace-text,
 .vendor-app.is-collapsed .vendor-workspace > svg,
 .vendor-app.is-collapsed .vendor-nav-caption,
+.vendor-app.is-collapsed .vendor-nav-group summary,
 .vendor-app.is-collapsed .vendor-nav-link span,
 .vendor-app.is-collapsed .vendor-nav-link em,
 .vendor-app.is-collapsed .vendor-help-card,
@@ -788,6 +895,9 @@
 .vendor-app.is-collapsed .vendor-nav-link {
   justify-content: center;
   padding: 0;
+}
+.vendor-app.is-collapsed .vendor-nav-group > div {
+  display: none;
 }
 .vendor-app.is-collapsed .vendor-nav-link.active:before {
   left: -10px;
@@ -961,6 +1071,9 @@
   }
   .vendor-app.is-collapsed .vendor-nav-caption {
     display: block;
+  }
+  .vendor-app.is-collapsed .vendor-nav-group summary {
+    display: flex;
   }
   .vendor-app.is-collapsed .vendor-workspace {
     justify-content: initial;

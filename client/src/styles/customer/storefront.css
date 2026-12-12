@@ -129,23 +129,6 @@ textarea:focus-visible {
   background: linear-gradient(90deg, #0b2033a6 0%, #102a4366 48%, #102a431f 100%);
 }
 
-.hero-photo-credit {
-  position: absolute;
-  z-index: 2;
-  bottom: 10px;
-  left: max(24px, calc((100vw - 1350px) / 2 + 24px));
-  margin: 0;
-  color: #fff;
-  font-size: 10px;
-  text-shadow: 0 1px 5px #102a43;
-}
-
-.hero-photo-credit a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
 .hero-slider-controls {
   position: absolute;
   z-index: 3;

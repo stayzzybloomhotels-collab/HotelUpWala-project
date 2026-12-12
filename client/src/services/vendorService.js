@@ -32,6 +32,7 @@ export const vendorService = {
 
   // Dashboard
   dashboard: () => vendorApi.get('/vendor/dashboard').then((r) => r.data.data),
+  analytics: (params) => vendorApi.get('/vendor/analytics', { params }).then((r) => r.data.data),
 
   // Hotels
   listHotels: (params) => vendorApi.get('/vendor/hotels', { params }).then((r) => r.data),
@@ -115,4 +116,7 @@ export const vendorService = {
   // Reviews
   listReviews: (params) => vendorApi.get('/vendor/reviews', { params }).then((r) => r.data),
   replyReview: (id, text) => vendorApi.post(`/vendor/reviews/${id}/reply`, { text }).then((r) => r.data.data),
+
+  // Promotions
+  listPromotions: (params) => vendorApi.get('/vendor/promotions', { params }).then((r) => r.data),
 };

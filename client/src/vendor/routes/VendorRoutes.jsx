@@ -4,6 +4,7 @@ import NotFoundPage from '../../app/NotFoundPage.jsx';
 import BookingsPage from '../pages/BookingsPage.jsx';
 import { BookingDetailPage } from '../pages/BookingDetailPage.jsx';
 import DashboardPage from '../pages/DashboardPage.jsx';
+import AnalyticsPage from '../pages/AnalyticsPage.jsx';
 import EarningsPage from '../pages/EarningsPage.jsx';
 import InventoryPage from '../pages/InventoryPage.jsx';
 import NotificationsPage from '../pages/NotificationsPage.jsx';
@@ -15,6 +16,7 @@ import ReviewsPage from '../pages/ReviewsPage.jsx';
 import RoomsPage from '../pages/RoomsPage.jsx';
 import SupportPage from '../pages/SupportPage.jsx';
 import VendorAuthPage from '../pages/VendorAuthPage.jsx';
+import WorkspaceModulePage from '../pages/WorkspaceModulePage.jsx';
 import VendorLayout, { VendorOnlyLayout } from '../layouts/VendorLayout.jsx';
 
 const VendorRoutes = [
@@ -37,6 +39,8 @@ const VendorRoutes = [
         children: [
           { index: true, element: <Navigate to="/vendor/dashboard" replace /> },
           { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'analytics', element: <AnalyticsPage /> },
+          { path: 'modules/:moduleKey', element: <WorkspaceModulePage /> },
           { path: 'onboarding', element: <ProfilePage onboarding /> },
           { path: 'hotels', element: <PropertiesPage /> },
           { path: 'properties', element: <PropertiesPage /> },

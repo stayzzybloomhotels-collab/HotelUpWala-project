@@ -572,16 +572,112 @@ describe("Vendor dashboard statistics", () => {
       .body.data;
     expect(d).toMatchObject({
       totalProperties: 1,
+      totalRooms: 4,
       totalBookings: 1,
+      todaysReservations: 1,
       todaysCheckIns: 1,
       todaysCheckOuts: 0,
       pendingBookings: 0,
       availableRoomsToday: 3,
       totalRoomsToday: 4,
+      occupancyRate: 25,
     });
     expect(d.monthlyRevenue.bookings).toBe(1);
     expect(d.monthlyRevenue.grossBookingValue).toBeGreaterThan(20000);
     expect(d.recentBookings.length).toBe(1);
     expect(d.recentBookings[0].guest.primary.name).toBeTruthy();
+  });
+
+  it("filters dashboard metrics by an owned property and rejects another vendor's property", async () => {
+    const v = await makeVendor();
+    const other = await makeVendor();
+    const c = await makeCustomer();
+    const first = await makeHotel(v.vendor, {
+      basePrice: 5000,
+      totalRooms: 3,
+      extra: { checkInTime: "00:00" },
+    });
+    const second = await makeHotel(v.vendor, {
+      basePrice: 7000,
+      totalRooms: 2,
+      extra: { checkInTime: "00:00" },
+    });
+    const otherHotel = await makeHotel(other.vendor, {
+      basePrice: 9000,
+      totalRooms: 1,
+      extra: { checkInTime: "00:00" },
+    });
+    const booking = await book(
+      c,
+      stay(first.hotel, first.room, {
+        checkIn: futureDate(0),
+        checkOut: futureDate(2),
+      }),
+    );
+    await payAndVerify(c, booking);
+
+    const filtered = (
+      await api()
+        .get(`/api/v1/vendor/dashboard?hotelId=${first.hotel._id}`)
+        .set(bearer(v.token))
+    ).body.data;
+    expect(filtered.totalProperties).toBe(1);
+    expect(filtered.totalBookings).toBe(1);
+    expect(filtered.propertyPerformance).toHaveLength(1);
+    expect(filtered.propertyPerformance[0]).toMatchObject({
+      hotelId: String(first.hotel._id),
+      roomTypes: 1,
+      bookings: 1,
+    });
+    expect(filtered.monthlyRevenue.bookings).toBe(1);
+    expect(filtered.propertyPerformance[0].hotelId).not.toBe(String(second.hotel._id));
+
+    expect(
+      (
+        await api()
+          .get(`/api/v1/vendor/dashboard?hotelId=${otherHotel.hotel._id}`)
+          .set(bearer(v.token))
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await api()
+          .get("/api/v1/vendor/dashboard?from=2026-12-11&to=2026-12-10")
+          .set(bearer(v.token))
+      ).status,
+    ).toBe(400);
+  });
+
+  it("reports vendor-scoped ADR, RevPAR, source and monthly analytics", async () => {
+    const v = await makeVendor();
+    const c = await makeCustomer();
+    const { hotel, room } = await makeHotel(v.vendor, {
+      basePrice: 10000,
+      totalRooms: 5,
+      extra: { checkInTime: "00:00" },
+    });
+    const b = await book(
+      c,
+      stay(hotel, room, {
+        checkIn: futureDate(0),
+        checkOut: futureDate(2),
+      }),
+    );
+    await payAndVerify(c, b);
+
+    const response = await api()
+      .get(`/api/v1/vendor/analytics?hotelId=${hotel._id}`)
+      .set(bearer(v.token));
+    expect(response.status).toBe(200);
+    expect(response.body.data.totals).toMatchObject({
+      bookings: 1,
+      roomRevenue: 20000,
+      occupiedRoomNights: 2,
+      adr: 10000,
+      cancellationRate: 0,
+    });
+    expect(response.body.data.totals.revpar).toBeGreaterThan(0);
+    expect(response.body.data.bookingSources).toBeNull();
+    expect(response.body.data.monthlyTrend).toHaveLength(1);
   });
 });

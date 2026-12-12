@@ -1,11 +1,12 @@
 import { asyncHandler } from '../../../utils/asyncHandler.js';
+import mongoose from 'mongoose';
 import { ok, created, paginated } from '../../../utils/response.js';
 import ApiError from '../../../utils/ApiError.js';
 import { Wishlist, Hotel, Review, Booking, Notification, SupportTicket, Vendor } from '../../../models/index.js';
 import { hotelCard, recomputeHotelRating } from '../../hotels/services/hotel.service.js';
 import { getSettings } from '../../../services/settingsService.js';
 import { notify, notifyAdmins, notifyVendorOwner } from '../../notifications/services/notification.service.js';
-import { todayIST, addDays } from '../../../utils/dates.js';
+import { todayIST, addDays, parseDateOnly } from '../../../utils/dates.js';
 import { randomCode } from '../../../utils/crypto.js';
 import { audit } from '../../audit/services/audit.service.js';
 
@@ -78,8 +79,24 @@ export const adminReviews = asyncHandler(async (req, res) => {
 
 // ------------------------------------------------------------ notifications (own only)
 export const notifications = asyncHandler(async (req, res) => {
-  const { page, limit, unread } = req.valid.query;
-  const f = { userId: req.user._id, ...(unread && { readAt: null }) };
+  const { page, limit, unread, hotelId, from, to } = req.valid.query;
+  if (req.user.role === 'vendor' && hotelId) {
+    const vendor = await Vendor.findOne({ userId: req.user._id }).select('_id').lean();
+    if (!(await Hotel.exists({ _id: hotelId, vendorId: vendor?._id, deletedAt: null }))) {
+      throw ApiError.notFound('Hotel not found', 'HOTEL_NOT_FOUND');
+    }
+  }
+  const f = {
+    userId: req.user._id,
+    ...(unread && { readAt: null }),
+    ...(hotelId && { 'data.hotelId': { $in: [hotelId, new mongoose.Types.ObjectId(hotelId)] } }),
+    ...(from || to ? {
+      createdAt: {
+        ...(from && { $gte: parseDateOnly(from) }),
+        ...(to && { $lt: addDays(parseDateOnly(to), 1) }),
+      },
+    } : {}),
+  };
   const [items, total, unreadCount] = await Promise.all([Notification.find(f).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), Notification.countDocuments(f), Notification.countDocuments({ userId: req.user._id, readAt: null })]);
   res.json({ success: true, data: items, meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)), unread: unreadCount } });
 });

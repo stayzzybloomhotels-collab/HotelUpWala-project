@@ -48,6 +48,11 @@ const hotelBase = {
 };
 export const createHotel = z.object(hotelBase).strict();
 export const updateHotel = z.object(hotelBase).partial().strict();
+export const hotelListQuery = c.pageQuery.extend({
+  status: z.enum(['draft', 'pending', 'approved', 'rejected', 'suspended']).optional(),
+  q: c.searchText.optional(),
+  hotelId: c.objectId.optional(),
+}).strict();
 
 export const roomBase = {
   roomName: z.string().trim().min(2).max(120), roomDescription: z.string().trim().max(2000).optional(), bedType: z.string().trim().max(80).optional(),

@@ -95,7 +95,7 @@ export default function RoomGuestSelector({ roomGuests, onChange, compact = fals
               })}
             </section>
           ))}
-          {roomGuests.length < 2 && (
+          {roomGuests.length < 4 && (
             <button type="button" className="guest-add-room" onClick={() => onChange([...roomGuests, { adults: 1, children: 0 }])}>
               <Plus size={14} /> Add Room
             </button>

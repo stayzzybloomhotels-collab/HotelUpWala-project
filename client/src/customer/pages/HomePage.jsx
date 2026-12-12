@@ -1,34 +1,20 @@
 import {
-  ArrowLeft, ArrowRight, Award, BadgePercent, BedDouble, Building2, Check, ChevronLeft, ChevronRight,
-  Copy, CreditCard, Gem, Headphones, Home as HomeIcon, KeyRound, Landmark, Mail, ShieldCheck,
-  Tag, Umbrella, Wallet,
+  ArrowLeft, ArrowRight, Award, BadgePercent, Check, ChevronLeft, ChevronRight,
+  Copy, CreditCard, Headphones, Mail, ShieldCheck, Tag,
 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { publicApi } from '../../services/publicService.js';
 import { extractError, inr } from '../../utils/format.js';
-import { PROPERTY_TYPES } from '../../utils/constants.js';
 import { customerImageUrl } from '../utils/media.js';
 import { DEFAULT_HERO_INTERVAL, getHeroSlides } from '../utils/heroImages.js';
 import { getHomepageSectionLayout, mergeHomepageHotels } from '../utils/homepageSections.js';
-import { sortHomepagePropertyTypes } from '../utils/propertyTypeOrder.js';
 import HotelCard from '../../components/ui/HotelCard.jsx';
 import HotelSearchForm from '../../components/ui/HotelSearchForm.jsx';
 import ErrorState from '../../components/ui/ErrorState.jsx';
 import { PageLoader } from '../../components/ui/LoadingState.jsx';
 import { partitionOffers } from '../utils/offers.js';
-
-const PROPERTY_META = {
-  Hotel: { icon: Building2, tagline: 'Comfortable rooms in prime locations' },
-  Resort: { icon: Umbrella, tagline: 'Relaxing getaways with resort amenities' },
-  'Boutique Hotel': { icon: Gem, tagline: 'Stylish properties with local character' },
-  'Budget Inn': { icon: Wallet, tagline: 'Clean, dependable stays at great value' },
-  Homestay: { icon: HomeIcon, tagline: 'Warm, host-led stays like home' },
-  Villa: { icon: Landmark, tagline: 'Private spaces for families and groups' },
-  Hostel: { icon: BedDouble, tagline: 'Social, budget-friendly traveller beds' },
-  'Guest House': { icon: KeyRound, tagline: 'Homely rooms with personal care' },
-};
 
 const TRUST_STRIP_ITEMS = [
   { icon: Award, title: 'Best Price Guarantee', text: 'Get the best deals' },
@@ -217,48 +203,11 @@ export default function HomePage() {
   const offerBanners = (home?.banners || []).filter((banner) => ['offer', 'promo'].includes(banner.placement));
   const heroSlides = useMemo(() => getHeroSlides(home), [home]);
   const heroSlide = heroSlides[heroIndex % heroSlides.length];
-  const heroImage = heroSlide?.image || '';
-  const heroPhotoCredit = heroSlide?.credit;
   const sectionLayout = useMemo(() => getHomepageSectionLayout(home?.sections), [home?.sections]);
   const configuredInterval = Number(home?.heroIntervalMs);
   const heroInterval = Number.isFinite(configuredInterval)
     ? Math.max(2500, Math.min(15000, configuredInterval))
     : DEFAULT_HERO_INTERVAL;
-
-  const propertyTypeCards = useMemo(() => {
-    if (Array.isArray(home?.propertyTypes) && home.propertyTypes.length > 0) {
-      return sortHomepagePropertyTypes(home.propertyTypes.map((item) => {
-        const meta = PROPERTY_META[item.type] || {};
-        return {
-          type: item.type,
-          name: item.name || item.type,
-          description: item.description || meta.tagline || '',
-          image: customerImageUrl(item.image),
-          count: Number.isFinite(Number(item.hotels)) ? Number(item.hotels) : 0,
-          Icon: meta.icon || Building2,
-        };
-      }));
-    }
-
-    const managed = new Map(
-      (home?.categories || [])
-        .filter((category) => category.match?.field === 'propertyType' && category.match.value)
-        .map((category) => [category.match.value, category]),
-    );
-    return sortHomepagePropertyTypes(PROPERTY_TYPES.map((type) => {
-      const category = managed.get(type);
-      const count = category && Number.isFinite(Number(category.hotels)) ? Number(category.hotels) : 0;
-      const meta = PROPERTY_META[type] || {};
-      return {
-        type,
-        name: category?.name || type,
-        description: category?.description || meta.tagline || '',
-        image: customerImageUrl(category?.image),
-        count,
-        Icon: meta.icon || Building2,
-      };
-    }));
-  }, [home?.categories, home?.propertyTypes]);
 
   const updateDestinationScroll = useCallback(() => {
     const track = destTrackRef.current;
@@ -446,14 +395,6 @@ export default function HomePage() {
           <HotelSearchForm destinations={destinations} locations={locations} />
         </div>
 
-        {heroPhotoCredit && (
-          <p className="hero-photo-credit">
-            Photo: <a href={heroPhotoCredit.source} target="_blank" rel="noreferrer">{heroPhotoCredit.artist}</a>
-            {' · '}<a href={heroPhotoCredit.licenseUrl} target="_blank" rel="noreferrer">{heroPhotoCredit.license}</a>
-            {heroPhotoCredit.adaptation && <> {' · '}{heroPhotoCredit.adaptation}</>}
-          </p>
-        )}
-
         {heroSlides.length > 1 && (
           <div className="hero-slider-controls" role="group" aria-label="Hero image navigation">
             <button
@@ -554,35 +495,6 @@ export default function HomePage() {
                 </Link>
               );
             })}
-          </div>
-        </div>
-      </section>
-    ),
-
-    propertyTypes: propertyTypeCards.length > 0 && (
-      <section className="page-section huw-section section-wash" aria-labelledby="property-types-heading">
-        <div className="wrap">
-          <div className="section-heading section-heading-centered">
-            <div>
-              <h2 id="property-types-heading">Browse by Property Type</h2>
-              <p className="section-subtitle">Choose from verified stays across India</p>
-            </div>
-          </div>
-          <div className="ptype-grid huw-ptype-grid">
-            {propertyTypeCards.map(({ type, name, description, image, count, Icon }) => (
-              <Link className={`ptype-card ${image ? 'has-image' : ''}`} key={type} to={`/hotels?propertyType=${encodeURIComponent(type)}`}>
-                {image && <img src={image} alt="" loading="lazy" />}
-                <span className="ptype-top">
-                  <span className="ptype-icon"><Icon size={20} /></span>
-                  <span className="ptype-count">{count} {count === 1 ? 'Hotel' : 'Hotels'}</span>
-                </span>
-                <span className="ptype-copy">
-                  <strong>{name}</strong>
-                  {description && <small>{description}</small>}
-                </span>
-                <span className="ptype-arrow" aria-hidden="true"><ArrowRight size={15} /></span>
-              </Link>
-            ))}
           </div>
         </div>
       </section>

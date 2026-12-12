@@ -17,7 +17,12 @@ export const vendorBookingView = (b) => ({
   guest: showGuest(b) ? { ...b.guestDetails } : { masked: true }, // guest data only once the booking is paid
   pricing: { subtotal: b.subtotal, discount: b.discount, taxes: b.taxes, totalAmount: b.totalAmount },
   commission: b.commissionSnapshot && { percent: b.commissionSnapshot.percent, amount: b.commissionSnapshot.amount, vendorNet: b.commissionSnapshot.vendorNet },
-  checkedInAt: b.checkedInAt, checkedOutAt: b.checkedOutAt, noShow: b.noShow, cancellation: b.cancellationDetails && { ...b.cancellationDetails, reason: b.cancellationReason }, cancellationRequest: b.cancellationRequest?.status !== 'none' ? b.cancellationRequest : undefined,
+  checkedInAt: b.checkedInAt, checkedOutAt: b.checkedOutAt, noShow: b.noShow,
+  statusHistory: b.statusHistory || [],
+  invoice: b.invoice?.number ? { number: b.invoice.number, issuedAt: b.invoice.issuedAt } : undefined,
+  cancellation: b.cancellationDetails && { ...b.cancellationDetails, reason: b.cancellationReason },
+  cancellationDetails: b.cancellationDetails,
+  cancellationRequest: b.cancellationRequest?.status !== 'none' ? b.cancellationRequest : undefined,
   awaitingYourConfirmation: b.bookingStatus === 'pending', createdAt: b.createdAt,
 });
 

@@ -44,8 +44,21 @@ export const mockCheckoutBody = z.object({ orderId: z.string().min(5).max(80), o
 export const vendorBookingList = c.pageQuery.extend({
   status: z.enum(['payment_pending', 'pending', 'confirmed', 'cancelled', 'completed', 'failed', 'refund_pending', 'refunded', 'expired']).optional(),
   hotelId: c.objectId.optional(), from: c.dateOnly.optional(), to: c.dateOnly.optional(), q: c.searchText.optional(), cancellationRequests: c.boolish.optional(),
+  paymentStatus: z.enum(['unpaid', 'pending', 'paid', 'failed', 'refunded', 'partially_refunded']).optional(),
+  todayCheckIn: c.boolish.optional(), todayCheckOut: c.boolish.optional(), currentlyStaying: c.boolish.optional(),
+  upcomingCheckOut: c.boolish.optional(),
 }).strict();
+export const vendorDashboardQuery = z.object({
+  hotelId: c.objectId.optional(),
+  from: c.dateOnly.optional(),
+  to: c.dateOnly.optional(),
+}).strict().refine(
+  (query) => !query.from || !query.to || query.from <= query.to,
+  { message: 'to must be on or after from', path: ['to'] }
+);
+export const vendorAnalyticsQuery = vendorDashboardQuery;
 export const vendorReason = z.object({ reason: z.string().trim().min(3).max(300) }).strict();
 export const payoutRequestBody = z.object({ amount: z.number().positive().max(10_000_000), note: z.string().trim().max(300).optional() }).strict();
 export const rangeQuery = z.object({ from: c.dateOnly.optional(), to: c.dateOnly.optional(), format: z.enum(['json', 'csv']).default('json') }).strict();
 export const ledgerQuery = c.pageQuery.extend({ type: z.string().max(40).optional(), from: c.dateOnly.optional(), to: c.dateOnly.optional() }).strict();
+export const financeSummaryQuery = z.object({ hotelId: c.objectId.optional() }).strict();

@@ -3,12 +3,37 @@
   box-sizing: border-box;
 }
 
+html {
+  overflow-x: clip;
+}
+
 body {
   font-family: 'Poppins', sans-serif;
   color: var(--tx);
   background: #fff;
   line-height: 1.6;
   margin: 0;
+}
+
+img,
+picture,
+video,
+canvas {
+  max-width: 100%;
+}
+
+main,
+section,
+article,
+form {
+  min-width: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  max-width: 100%;
 }
 
 h1, h2, h3 {
@@ -37,7 +62,8 @@ a {
 
 @media (max-width: 480px) {
   .wrap {
-    padding-inline: 12px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
   }
 }
 

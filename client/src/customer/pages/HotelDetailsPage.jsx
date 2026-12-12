@@ -585,7 +585,7 @@ export default function HotelDetailPage() {
                         <div className="hd-stepper" role="group" aria-label={`Number of rooms for ${room.roomName}`}>
                           <button type="button" onClick={() => setRoomCount(roomId, stayForm.roomGuests.length - 1)} disabled={stayForm.roomGuests.length <= 1} aria-label="Fewer rooms"><Minus size={15} /></button>
                           <span aria-live="polite">{stayForm.roomGuests.length}</span>
-                          <button type="button" onClick={() => setRoomCount(roomId, stayForm.roomGuests.length + 1)} disabled={stayForm.roomGuests.length >= 2} aria-label="More rooms"><Plus size={15} /></button>
+                          <button type="button" onClick={() => setRoomCount(roomId, stayForm.roomGuests.length + 1)} disabled={stayForm.roomGuests.length >= 4} aria-label="More rooms"><Plus size={15} /></button>
                         </div>
                         <button
                           type="button"

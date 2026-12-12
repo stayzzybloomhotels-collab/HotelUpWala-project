@@ -14,6 +14,7 @@ import { getPagination } from '../../../utils/pagination.js';
 import { addDays, todayIST, eachDay } from '../../../utils/dates.js';
 import { getSettings } from '../../../services/settingsService.js';
 import { HOTEL_STATUS } from '../../../constants/index.js';
+import { escapeRegex } from '../../../utils/slug.js';
 
 const SENSITIVE = ['hotelName', 'address', 'city', 'state', 'propertyType', 'starRating', 'category'];
 
@@ -56,12 +57,31 @@ export const createHotel = asyncHandler(async (req, res) => {
 });
 
 export const listHotels = asyncHandler(async (req, res) => {
-  const { page, limit, skip } = getPagination(req.query);
-  const filter = { vendorId: req.vendor._id, deletedAt: null, ...(req.query.status ? { approvalStatus: String(req.query.status) } : {}) };
+  const { page, limit, skip } = getPagination(req.valid.query);
+  const { status, q, hotelId } = req.valid.query;
+  const filter = { vendorId: req.vendor._id, deletedAt: null, ...(status ? { approvalStatus: status } : {}), ...(hotelId ? { _id: hotelId } : {}) };
+  if (q) {
+    const rx = new RegExp(escapeRegex(q), 'i');
+    filter.$or = [{ hotelName: rx }, { city: rx }, { state: rx }];
+  }
   const [items, total] = await Promise.all([Hotel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('category', 'name').lean(), Hotel.countDocuments(filter)]);
-  const counts = await Room.aggregate([{ $match: { hotelId: { $in: items.map((i) => i._id) }, deletedAt: null, active: true } }, { $group: { _id: '$hotelId', rooms: { $sum: 1 } } }]);
-  const cm = new Map(counts.map((c) => [String(c._id), c.rooms]));
-  paginated(res, items.map((h) => ({ ...h, activeRoomTypes: cm.get(String(h._id)) || 0 })), { page, limit, total });
+  const counts = await Room.aggregate([{ $match: { hotelId: { $in: items.map((i) => i._id) }, deletedAt: null, active: true } }, { $group: { _id: '$hotelId', roomTypes: { $sum: 1 }, totalRooms: { $sum: '$totalRooms' } } }]);
+  const cm = new Map(counts.map((c) => [String(c._id), c]));
+  paginated(res, items.map((h) => {
+    const count = cm.get(String(h._id)) || {};
+    const completion = [
+      (h.description || '').length >= 50,
+      (h.images || []).length >= 3,
+      (count.roomTypes || 0) > 0,
+      typeof h.latitude === 'number' && typeof h.longitude === 'number',
+    ].filter(Boolean).length;
+    return {
+      ...h,
+      activeRoomTypes: count.roomTypes || 0,
+      totalRooms: count.totalRooms || 0,
+      completion: { ready: completion, total: 4, percent: Math.round((completion / 4) * 100) },
+    };
+  }), { page, limit, total });
 });
 
 export const getHotel = asyncHandler(async (req, res) => {

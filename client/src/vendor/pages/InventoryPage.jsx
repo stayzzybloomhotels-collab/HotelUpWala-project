@@ -3,7 +3,7 @@ import { CalendarRange, CircleOff, CirclePlus, PackageOpen } from 'lucide-react'
 import toast from 'react-hot-toast';
 import { vendorService } from '../../services/vendorService.js';
 import { todayISO, addDays, extractError } from '../../utils/format.js';
-import { Card, CardBody, Empty, ErrorBox, Field, Loading, PageHeader, Status, Table, money, recordId, rowsFrom, useRemote } from '../components/shared.jsx';
+import { Card, CardBody, Empty, ErrorBox, Field, Loading, PageHeader, Table, money, recordId, rowsFrom, useRemote } from '../components/shared.jsx';
 
 export default function InventoryPage() {
   const [hotelId, setHotelId] = useState('');
@@ -15,10 +15,17 @@ export default function InventoryPage() {
   const [busy, setBusy] = useState(false);
   const propertiesState = useRemote(() => vendorService.listHotels({ page: 1, limit: 50 }), []);
   const roomsState = useRemote(() => hotelId ? vendorService.listRooms(hotelId) : Promise.resolve([]), [hotelId]);
-  const calendarState = useRemote(() => roomId ? vendorService.getCalendar(roomId, from, to) : Promise.resolve([]), [roomId, from, to]);
+  const calendarState = useRemote(async () => {
+    if (!hotelId) return [];
+    const roomList = rowsFrom(await vendorService.listRooms(hotelId));
+    return Promise.all(roomList.map(async (room) => ({
+      room,
+      entries: rowsFrom(await vendorService.getCalendar(recordId(room), from, to)),
+    })));
+  }, [hotelId, from, to]);
   const properties = rowsFrom(propertiesState.data);
   const rooms = rowsFrom(roomsState.data);
-  const calendar = rowsFrom(calendarState.data);
+  const calendarGrid = rowsFrom(calendarState.data);
   const selectedRoom = rooms.find((room) => recordId(room) === roomId);
   const setPatchValue = (key, value) => setPatch((current) => ({ ...current, [key]: value }));
 
@@ -47,14 +54,11 @@ export default function InventoryPage() {
     finally { setBusy(false); }
   };
 
-  const columns = [
-    { key: 'date', label: 'Date', render: (row) => new Date(`${row.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) },
-    { key: 'status', label: 'Availability', render: (row) => <Status value={row.status} /> },
-    { key: 'availableRooms', label: 'Available', render: (row) => row.availableRooms ?? '—' },
-    { key: 'totalRooms', label: 'Total rooms', render: (row) => row.totalRooms ?? '—' },
-    { key: 'blockedRooms', label: 'Blocked', render: (row) => row.blockedRooms ?? '—' },
-    { key: 'price', label: 'Rate / night', render: (row) => money(row.price) },
-  ];
+  const openDate = (room, entry) => {
+    setRoomId(recordId(room));
+    setFrom(entry.date);
+    setTo(entry.date);
+  };
 
   return <>
     <PageHeader title="Rooms & inventory" description="Keep room availability and nightly rates up to date." />
@@ -97,9 +101,27 @@ export default function InventoryPage() {
             </CardBody>
           </Card>
         </div>}
-        {roomId && <Card title="Availability calendar" action={<span style={{ color: '#8693a1', fontSize: 10.5 }}><CalendarRange size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />{from} – {to}</span>} style={{ marginTop: 16 }}>
+        {hotelId && <Card title="Availability calendar" action={<span style={{ color: '#8693a1', fontSize: 10.5 }}><CalendarRange size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />{from} – {to}</span>} style={{ marginTop: 16 }}>
           {calendarState.loading ? <Loading message="Loading room calendar…" /> : calendarState.error ? <ErrorBox message={calendarState.error} onRetry={calendarState.reload} /> :
-            <Table columns={columns} rows={calendar} empty={{ icon: CalendarRange, title: 'No calendar entries', description: 'No inventory entries were returned for this date range.' }} />}
+            calendarGrid.length ? <div className="v-calendar-scroll"><div className="v-calendar-grid" style={{ '--calendar-days': calendarGrid[0]?.entries.length || 1 }}>
+              <div className="v-calendar-room">Room type</div>
+              {calendarGrid[0]?.entries.map((entry) => <div className="v-calendar-date" key={entry.date}>{new Date(`${entry.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</div>)}
+              {calendarGrid.map(({ room, entries }) => <div className="v-calendar-row" key={recordId(room)}>
+                <div className="v-calendar-room"><b>{room.roomName || 'Room type'}</b><small>{room.totalRooms ?? 0} rooms</small></div>
+                {entries.map((entry) => <button
+                  type="button"
+                  className={`v-calendar-cell ${entry.status === 'closed' ? 'closed' : ''}`}
+                  key={entry.date}
+                  onClick={() => openDate(room, entry)}
+                  title="Open date for editing"
+                >
+                  <b>{entry.availableRooms ?? '—'} available</b>
+                  <span>{money(entry.price)} / night</span>
+                  <small>{entry.blockedRooms ?? 0} blocked</small>
+                </button>)}
+              </div>)}
+            </div></div> :
+              <Table columns={[]} rows={[]} empty={{ icon: CalendarRange, title: 'No calendar entries', description: 'No inventory entries were returned for this date range.' }} />}
         </Card>}
       </>}
   </>;

@@ -1,9 +1,9 @@
-export const DEFAULT_ROOM_GUESTS = [{ adults: 2, children: 0 }];
+export const DEFAULT_ROOM_GUESTS = [{ adults: 3, children: 0 }];
 
 export function isValidRoomGuests(roomGuests) {
   return Array.isArray(roomGuests)
     && roomGuests.length >= 1
-    && roomGuests.length <= 2
+    && roomGuests.length <= 4
     && roomGuests.every((room) => room && (
       Number.isInteger(room.adults)
       && room.adults >= 1
@@ -24,14 +24,14 @@ export function getRoomGuestTotals(roomGuests) {
   );
 }
 
-function distributeLegacyGuests({ rooms = 1, adults = 2, children = 0 } = {}) {
+function distributeLegacyGuests({ rooms = 1, adults = 3, children = 0 } = {}) {
   const roomCount = Number(rooms);
   const adultCount = Number(adults);
   const childCount = Number(children);
   if (
     !Number.isInteger(roomCount)
     || roomCount < 1
-    || roomCount > 2
+    || roomCount > 4
     || !Number.isInteger(adultCount)
     || adultCount < roomCount
     || !Number.isInteger(childCount)
@@ -41,13 +41,12 @@ function distributeLegacyGuests({ rooms = 1, adults = 2, children = 0 } = {}) {
     return DEFAULT_ROOM_GUESTS.map((room) => ({ ...room }));
   }
 
-  const allocation = Array.from({ length: roomCount }, () => ({ adults: 1, children: 0 }));
-  let remainingAdults = adultCount - roomCount;
-  for (const room of allocation) {
-    const added = Math.min(2, remainingAdults);
-    room.adults += added;
-    remainingAdults -= added;
-  }
+  const adultsPerRoom = Math.floor(adultCount / roomCount);
+  const extraAdults = adultCount % roomCount;
+  const allocation = Array.from({ length: roomCount }, (_, index) => ({
+    adults: adultsPerRoom + (index < extraAdults ? 1 : 0),
+    children: 0,
+  }));
   let remainingChildren = childCount;
   for (const room of allocation) {
     const added = Math.min(3 - room.adults, remainingChildren);

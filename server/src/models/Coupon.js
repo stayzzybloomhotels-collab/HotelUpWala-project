@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const couponSchema = new mongoose.Schema({
+  vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', index: true },
   code: { type: String, required: true, uppercase: true, trim: true, unique: true, match: /^[A-Z0-9_-]{3,24}$/ },
   title: String,
   description: String,
@@ -23,6 +24,7 @@ const couponSchema = new mongoose.Schema({
   seed: { type: Boolean, default: false },
 }, { timestamps: true });
 couponSchema.index({ active: 1, isPublic: 1, validTill: 1 });
+couponSchema.index({ vendorId: 1, active: 1, createdAt: -1 });
 
 const redemptionSchema = new mongoose.Schema({
   couponId: { type: mongoose.Schema.Types.ObjectId, ref: 'Coupon', required: true },

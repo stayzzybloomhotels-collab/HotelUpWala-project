@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUp, Bell, Building2, ChevronDown, Facebook, Heart, Instagram, Linkedin,
+  Bell, Building2, ChevronDown, Facebook, Heart, Instagram, Linkedin,
   LogOut, Mail, MapPin, Menu, Phone, Ticket, UserRound, X, Youtube,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -394,16 +394,7 @@ export default function CustomerLayout() {
 
         <div className="footer-bottom">
           <div className="wrap footer-bottom-inner">
-            <span>© {new Date().getFullYear()} HotelUpWala. All Rights Reserved. | Service Ready Hotels. Book Smart. Stay Happy.</span>
-            <span className="footer-made-in">Made with <span aria-label="love" className="footer-heart">♥</span> in India</span>
-            <button
-              type="button"
-              className="back-top"
-              aria-label="Back to top"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            >
-              Back to Top <ArrowUp size={15} />
-            </button>
+            <span>© {new Date().getFullYear()} HotelUpWala. All Rights Reserved.</span>
           </div>
         </div>
       </footer>

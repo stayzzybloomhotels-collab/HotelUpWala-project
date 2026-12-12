@@ -21,3 +21,32 @@ export const vendorProfile = z.object({
   ownerName: z.string().trim().min(2).max(100).optional(), businessMobile: c.mobile.optional(), businessEmail: c.email.optional(), about: z.string().trim().max(1500).optional(),
   businessAddress: z.object({ line1: z.string().trim().max(200), line2: z.string().trim().max(200).optional(), city: z.string().trim().max(80), state: z.string().trim().max(80), postalCode: z.string().trim().max(10) }).partial().optional(),
 }).strict();
+
+const promotionFields = {
+  title: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(300).optional(),
+  discountType: z.enum(['percentage', 'flat']),
+  value: z.number().positive().max(1000000),
+  maxDiscount: z.number().positive().max(1000000).optional(),
+  minBookingAmount: z.number().min(0).max(10000000).optional(),
+  validFrom: z.coerce.date().optional(),
+  validTill: z.coerce.date().optional(),
+  usageLimit: z.number().int().min(1).max(1000000).optional(),
+  perUserLimit: z.number().int().min(1).max(100).optional(),
+  firstBookingOnly: z.boolean().optional(),
+  weekendOnly: z.boolean().optional(),
+  applicableHotels: z.array(c.objectId).min(1).max(200),
+  isPublic: z.boolean().optional(),
+  active: z.boolean().optional(),
+};
+export const createPromotion = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,24}$/),
+  ...promotionFields,
+}).strict()
+  .refine((x) => x.discountType !== 'percentage' || x.value <= 100, { message: 'Percentage cannot exceed 100', path: ['value'] })
+  .refine((x) => !x.validFrom || !x.validTill || x.validTill > x.validFrom, { message: 'validTill must be after validFrom', path: ['validTill'] });
+export const updatePromotion = z.object({
+  ...Object.fromEntries(Object.entries(promotionFields).map(([key, schema]) => [key, schema.optional()])),
+}).strict()
+  .refine((x) => x.discountType !== 'percentage' || x.value === undefined || x.value <= 100, { message: 'Percentage cannot exceed 100', path: ['value'] })
+  .refine((x) => !x.validFrom || !x.validTill || x.validTill > x.validFrom, { message: 'validTill must be after validFrom', path: ['validTill'] });

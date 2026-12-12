@@ -2,8 +2,6 @@ import { ArrowRight, Compass, Eye, Handshake, Search, ShieldCheck, Sparkles, Tar
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { publicApi } from '../../services/publicService.js';
-import { customerImageUrl } from '../utils/media.js';
-import { ABOUT_EDITORIAL_PHOTO } from '../utils/heroImages.js';
 import { PageLoader } from '../../components/ui/LoadingState.jsx';
 import '../../styles/customer/about-contact.css';
 
@@ -45,8 +43,6 @@ export default function AboutPage() {
   const why = byKey('why');
   const configuredFeatures = (data?.sections || []).some((section) => section.key?.startsWith('feature-'));
   const features = configuredFeatures ? sections.filter((section) => section.key?.startsWith('feature-')) : DEFAULT_FEATURES;
-  const heroImage = customerImageUrl(data?.image) || ABOUT_EDITORIAL_PHOTO.src;
-
   return (
     <article className="ab-page">
       <section className="ab-hero">
@@ -63,17 +59,6 @@ export default function AboutPage() {
               {TRUST.map(({ Icon, text }) => <li key={text}><Icon size={16} /> {text}</li>)}
             </ul>
           </div>
-          <figure className="ab-hero-media">
-            <div className="ab-frame">
-              <img src={heroImage} alt={data?.image ? 'HotelUpWala story' : ABOUT_EDITORIAL_PHOTO.title} />
-            </div>
-            {!data?.image && (
-              <figcaption className="ab-credit">
-                Photo: <a href={ABOUT_EDITORIAL_PHOTO.source} target="_blank" rel="noreferrer">{ABOUT_EDITORIAL_PHOTO.artist}</a>
-                {' · '}<a href={ABOUT_EDITORIAL_PHOTO.licenseUrl} target="_blank" rel="noreferrer">{ABOUT_EDITORIAL_PHOTO.license}</a>
-              </figcaption>
-            )}
-          </figure>
         </div>
       </section>
 

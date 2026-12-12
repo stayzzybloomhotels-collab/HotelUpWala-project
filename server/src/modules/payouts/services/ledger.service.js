@@ -44,9 +44,11 @@ export async function releaseSettlement(booking, { session } = {}) {
   return true;
 }
 
-export async function getBalances(vendorId) {
-  const [a] = await VendorLedger.aggregate([{ $match: { vendorId } }, { $group: { _id: null, pending: { $sum: '$pendingDelta' }, available: { $sum: '$availableDelta' }, paid: { $sum: '$paidDelta' }, gross: { $sum: { $cond: [{ $eq: ['$type', 'booking_credit'] }, '$grossAmount', 0] } }, commission: { $sum: '$commissionAmount' } } }]);
-  const inFlight = await Payout.aggregate([{ $match: { vendorId, status: { $in: ['requested', 'approved'] } } }, { $group: { _id: null, amount: { $sum: '$amount' } } }]);
+export async function getBalances(vendorId, bookingFilter = {}) {
+  const [a] = await VendorLedger.aggregate([{ $match: { vendorId, ...bookingFilter } }, { $group: { _id: null, pending: { $sum: '$pendingDelta' }, available: { $sum: '$availableDelta' }, paid: { $sum: '$paidDelta' }, gross: { $sum: { $cond: [{ $eq: ['$type', 'booking_credit'] }, '$grossAmount', 0] } }, commission: { $sum: '$commissionAmount' } } }]);
+  const inFlight = Object.keys(bookingFilter).length
+    ? []
+    : await Payout.aggregate([{ $match: { vendorId, status: { $in: ['requested', 'approved'] } } }, { $group: { _id: null, amount: { $sum: '$amount' } } }]);
   const pendingSettlement = round2(a?.pending || 0); const availableBalance = round2(a?.available || 0); const paidOut = round2(a?.paid || 0); const payoutsInProcess = round2(inFlight[0]?.amount || 0);
   return {
     pendingSettlement, availableBalance, paidOut, payoutsInProcess,

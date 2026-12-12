@@ -11,7 +11,7 @@ import { idParam } from '../../../validators/common.js';
 
 const r = Router();
 // Reading is allowed for any vendor account; every mutation needs an APPROVED vendor.
-r.get('/hotels', ...vendorGuard, c.listHotels);
+r.get('/hotels', ...vendorGuard, validate({ query: v.hotelListQuery }), c.listHotels);
 r.get('/hotels/:id', ...vendorGuard, validate({ params: idParam }), c.getHotel);
 r.post('/hotels', ...approvedVendorGuard, validate({ body: v.createHotel }), c.createHotel);
 r.patch('/hotels/:id', ...approvedVendorGuard, validate({ params: idParam, body: v.updateHotel }), c.updateHotel);

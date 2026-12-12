@@ -7,8 +7,8 @@ import {
 } from './roomGuests.js';
 
 describe('room-wise guest selection', () => {
-  it('defaults to one room with two adults and no children', () => {
-    expect(parseRoomGuests()).toEqual([{ adults: 2, children: 0 }]);
+  it('defaults to one room with three adults and no children', () => {
+    expect(parseRoomGuests()).toEqual([{ adults: 3, children: 0 }]);
   });
 
   it('allocates legacy aggregate totals across two rooms without losing counts', () => {
@@ -22,6 +22,7 @@ describe('room-wise guest selection', () => {
     [{ adults: 1, children: 2 }],
     [{ adults: 3, children: 0 }],
     [{ adults: 1, children: 0 }, { adults: 2, children: 1 }],
+    [{ adults: 1, children: 0 }, { adults: 1, children: 0 }, { adults: 1, children: 0 }, { adults: 1, children: 0 }],
   ])('accepts a valid per-room party: %j', (...rooms) => {
     expect(isValidRoomGuests(rooms)).toBe(true);
   });
@@ -31,7 +32,7 @@ describe('room-wise guest selection', () => {
     [{ adults: 3, children: 1 }],
     [{ adults: 2, children: 2 }],
     [{ adults: 0, children: 1 }],
-    [{ adults: 1, children: 0 }, { adults: 1, children: 0 }, { adults: 1, children: 0 }],
+    [{ adults: 1, children: 0 }, { adults: 1, children: 0 }, { adults: 1, children: 0 }, { adults: 1, children: 0 }, { adults: 1, children: 0 }],
   ])('rejects invalid room-wise parties: %j', (...rooms) => {
     expect(isValidRoomGuests(rooms)).toBe(false);
   });
