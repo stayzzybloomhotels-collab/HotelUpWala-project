@@ -19,6 +19,18 @@
     radial-gradient(circle at 92% 88%, rgba(16, 42, 67, 0.1), transparent 38%),
     #f6f8fb;
 }
+.au-page.au-login,
+.au-page.au-register {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 140px);
+  padding: 24px 20px 32px;
+  background:
+    linear-gradient(180deg, rgba(5, 22, 45, 0.82), rgba(11, 31, 51, 0.92)),
+    var(--au-hero) center / cover no-repeat,
+    #0b1f33;
+}
 .au-page *, .au-page *::before, .au-page *::after { box-sizing: border-box; }
 
 /* ---------- Card ---------- */
@@ -33,6 +45,23 @@
   border-radius: 28px;
   background: #fff;
   box-shadow: 0 30px 70px rgba(16, 42, 67, 0.16);
+}
+
+.au-page.au-login .au-card,
+.au-page.au-register .au-card {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  margin: auto;
+}
+.au-page.au-login .au-card {
+  max-width: 560px;
+}
+.au-page.au-register .au-card {
+  max-width: 860px;
+}
+.au-page.au-login .au-art,
+.au-page.au-register .au-art {
+  display: none;
 }
 
 /* ---------- Left art panel ---------- */
@@ -133,6 +162,34 @@
 /* ---------- Right form panel ---------- */
 .au-panel { display: flex; align-items: center; justify-content: center; padding: 48px 52px; background: #fff; }
 .au-panel-inner { width: min(420px, 100%); }
+.au-page.au-login .au-panel,
+.au-page.au-register .au-panel {
+  padding: 30px 36px 32px;
+}
+.au-page.au-login .au-panel-inner {
+  width: min(460px, 100%);
+}
+.au-page.au-register .au-panel-inner {
+  width: min(760px, 100%);
+}
+.au-card-brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.au-card-brand .logo {
+  min-height: 48px;
+}
+.au-card-brand .logo.logo-header .brand-logo-image {
+  width: 46px;
+  height: 46px;
+}
+.au-card-brand .brand-wordmark-name {
+  font-size: 20px;
+}
+.au-card-brand .brand-wordmark-tagline {
+  font-size: 9px;
+}
 .au-eyebrow {
   display: inline-block;
   padding: 6px 13px;
@@ -152,10 +209,37 @@
   font-weight: 700;
   color: var(--au-navy);
 }
+.au-page.au-login .au-panel h2,
+.au-page.au-register .au-panel h2 {
+  margin: 10px 0 4px;
+  font-size: 28px;
+}
 .au-intro { margin: 0 0 26px; font-size: 14.5px; line-height: 1.6; color: var(--au-muted); }
+.au-page.au-login .au-intro,
+.au-page.au-register .au-intro {
+  margin-bottom: 18px;
+}
 
 /* ---------- Form ---------- */
 .au-page .auth-form { display: flex; flex-direction: column; gap: 16px; }
+.au-page.au-login .auth-form,
+.au-page.au-register .auth-form {
+  gap: 12px;
+}
+.au-page.au-register .auth-register-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.au-page.au-register .auth-register-form > .form-error,
+.au-page.au-register .auth-register-form > .auth-terms,
+.au-page.au-register .auth-register-form > .auth-submit,
+.au-page.au-register .auth-register-form > .auth-hint {
+  grid-column: 1 / -1;
+}
+.au-page.au-register .auth-register-form > .auth-confirm-password {
+  grid-column: 1 / -1;
+}
 .au-page .form-field { display: grid; gap: 7px; font-size: 13px; font-weight: 600; color: var(--au-navy); }
 
 .au-page .input-icon,
@@ -169,6 +253,13 @@
   color: var(--au-navy);
   font: 400 15px/1.3 'Poppins', sans-serif;
   transition: border-color 0.2s, box-shadow 0.2s;
+}
+.au-page.au-login .input-icon,
+.au-page.au-login .password-input,
+.au-page.au-register .input-icon,
+.au-page.au-register .password-input {
+  height: 48px;
+  border-radius: 12px;
 }
 .au-page .input-icon,
 .au-page .password-input {
@@ -249,6 +340,12 @@
   cursor: pointer;
   transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
+.au-page.au-login .auth-submit,
+.au-page.au-register .auth-submit {
+  height: 50px;
+  margin-top: 2px;
+  font-size: 15px;
+}
 .au-page .auth-submit:hover:not(:disabled) { background: var(--au-gold-hover); transform: translateY(-2px); box-shadow: 0 12px 26px rgba(245, 183, 49, 0.42); }
 .au-page .auth-submit:disabled { opacity: 0.6; cursor: wait; }
 
@@ -320,6 +417,12 @@
 
 /* ---------- Footer link ---------- */
 .au-page .auth-footer { margin-top: 28px; padding-top: 22px; border-top: 1px solid #edf0f4; text-align: center; font-size: 14px; color: var(--au-muted); }
+.au-page.au-login .auth-footer,
+.au-page.au-register .auth-footer {
+  margin-top: 16px;
+  padding-top: 14px;
+  font-size: 13px;
+}
 .au-page .auth-footer a { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--au-navy); text-decoration: none; }
 .au-page .auth-footer a:hover { color: #b3690a; text-decoration: underline; }
 
@@ -333,6 +436,45 @@
   .au-perks, .au-art-bottom { display: none; }
   .au-panel { padding: 34px 26px 38px; }
   .au-panel h2 { font-size: 28px; }
+  .au-page.au-login,
+  .au-page.au-register {
+    min-height: calc(100vh - 120px);
+    padding: 24px 16px 32px;
+  }
+  .au-page.au-register .au-card {
+    max-width: 860px;
+  }
+  .au-page.au-login .au-card {
+    max-width: 560px;
+  }
+  .au-page.au-login .au-panel,
+  .au-page.au-register .au-panel {
+    padding: 28px 26px 30px;
+  }
+}
+@media (max-width: 720px) {
+  .au-page.au-login,
+  .au-page.au-register {
+    align-items: flex-start;
+    min-height: calc(100vh - 100px);
+    padding: 16px 12px 28px;
+  }
+  .au-page.au-register .au-card {
+    max-width: 560px;
+  }
+  .au-page.au-login .au-panel,
+  .au-page.au-register .au-panel {
+    padding: 26px 20px 28px;
+  }
+  .au-page.au-register .auth-register-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .au-page.au-register .auth-register-form > * {
+    grid-column: auto;
+  }
+  .au-card-brand .brand-wordmark-tagline {
+    display: none;
+  }
 }
 @media (max-width: 480px) {
   .au-page { padding: 20px 12px 52px; }

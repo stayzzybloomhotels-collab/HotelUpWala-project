@@ -318,7 +318,10 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
           : 'Hotel Partner Login';
 
   return (
-    <div className="vendor-auth-page partner-auth" style={{ '--pa-hero': `url(${heroImage})` }}>
+    <div
+      className={`vendor-auth-page partner-auth${register ? ' is-register' : ''}`}
+      style={{ '--pa-hero': `url(${heroImage})` }}
+    >
       <aside className="pa-hero">
         <a href={CUSTOMER_PORTAL_URL || '/'} className="pa-back-site">
           <ArrowLeft size={14} aria-hidden="true" /> Back to HotelUpWala
@@ -369,7 +372,7 @@ export default function VendorAuthPage({ mode, vendorPortalUrl }) {
               {error}
             </div>
           )}
-          <form className="vendor-auth-form" onSubmit={submit}>
+          <form className={`vendor-auth-form${register ? ' pa-register-form' : ''}`} onSubmit={submit}>
             {register && (
               <>
                 <IconField

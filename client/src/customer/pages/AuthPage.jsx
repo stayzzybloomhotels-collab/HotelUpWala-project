@@ -24,6 +24,8 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { authApi } from "../../services/authService.js";
 import { extractError } from "../../utils/format.js";
 import { returnToPath } from "../utils/customerUtils.js";
+import BrandLogo from "../../components/ui/BrandLogo.jsx";
+import heroImage from "../../assets/customer/hotel-lobby-deco-canberra.jpg";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -45,9 +47,12 @@ const PERKS = [
   { Icon: ShieldCheck, text: "Secure, verified sign-in" },
 ];
 
-function AuthShell({ eyebrow, title, description, children, footer }) {
+function AuthShell({ eyebrow, title, description, children, footer, variant = "" }) {
   return (
-    <section className="au-page">
+    <section
+      className={`au-page${variant ? ` au-${variant}` : ""}`}
+      style={{ "--au-hero": `url(${heroImage})` }}
+    >
       <div className="au-card">
         <aside className="au-art">
           <div className="au-art-inner">
@@ -70,6 +75,11 @@ function AuthShell({ eyebrow, title, description, children, footer }) {
         </aside>
         <div className="au-panel">
           <div className="au-panel-inner">
+            {(variant === "login" || variant === "register") && (
+              <div className="au-card-brand">
+                <BrandLogo variant="header" />
+              </div>
+            )}
             <span className="au-eyebrow">{eyebrow}</span>
             <h2>{title}</h2>
             {description && <p className="au-intro">{description}</p>}
@@ -100,11 +110,12 @@ function PasswordInput({
   onChange,
   autoComplete = "new-password",
   showStrength = false,
+  className = "",
 }) {
   const [visible, setVisible] = useState(false);
   const strength = passwordStrength(value);
   return (
-    <label className="form-field">
+    <label className={`form-field ${className}`}>
       {label}
       <span className="password-input">
         <Lock size={17} className="password-lock" />
@@ -384,6 +395,7 @@ export default function AuthPage({ mode }) {
   if (mode === "login")
     return (
       <AuthShell
+        variant="login"
         eyebrow="Welcome back"
         title="Sign in to your account."
         description="Pick up where your next journey begins."
@@ -438,6 +450,7 @@ export default function AuthPage({ mode }) {
   if (mode === "register")
     return (
       <AuthShell
+        variant="register"
         eyebrow="A warm welcome"
         title="Create your account."
         description="Save your favourite stays and plan a better getaway."
@@ -447,7 +460,7 @@ export default function AuthPage({ mode }) {
           </>
         }
       >
-        <form className="auth-form" onSubmit={submit}>
+        <form className="auth-form auth-register-form" onSubmit={submit}>
           {error && (
             <p className="form-error" role="alert">
               {error}
@@ -502,6 +515,7 @@ export default function AuthPage({ mode }) {
             label="Confirm password"
             value={form.confirmPassword}
             onChange={set("confirmPassword")}
+            className="auth-confirm-password"
           />
           <label className="check-row auth-terms">
             <input

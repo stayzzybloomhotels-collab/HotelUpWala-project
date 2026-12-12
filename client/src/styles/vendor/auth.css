@@ -115,6 +115,107 @@
   background: #f9fafe;
   box-shadow: 0 30px 80px #040c2c80;
 }
+
+/* Registration: centered, wider, and compact */
+.partner-auth.is-register {
+  grid-template-columns: minmax(0, 1fr);
+}
+.partner-auth.is-register .pa-hero {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  padding: 22px clamp(20px, 4vw, 52px);
+  pointer-events: none;
+}
+.partner-auth.is-register .pa-back-site {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+}
+.partner-auth.is-register .pa-hero-copy,
+.partner-auth.is-register .pa-features,
+.partner-auth.is-register .pa-credit {
+  display: none;
+}
+.partner-auth.is-register .vendor-auth-main {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 100vh;
+  padding: 24px;
+}
+.partner-auth.is-register .pa-card {
+  width: min(920px, calc(100% - 48px));
+  max-width: 920px;
+  padding: 18px 34px 22px;
+  border-radius: 24px;
+}
+.partner-auth.is-register .pa-logo {
+  margin-bottom: 10px;
+}
+.partner-auth.is-register .pa-logo .pa-logo-mark {
+  height: 42px;
+}
+.partner-auth.is-register .pa-wordmark {
+  margin-top: 0;
+  font-size: 25px;
+}
+.partner-auth.is-register .pa-logo small {
+  margin-top: 1px;
+  font-size: 12px;
+}
+.partner-auth.is-register .pa-card h2 {
+  margin-bottom: 2px;
+  font-size: 22px;
+}
+.partner-auth.is-register .pa-card > p {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.partner-auth.is-register .vendor-auth-form.pa-register-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+.partner-auth.is-register .pa-register-form > .pa-more,
+.partner-auth.is-register .pa-register-form > .v-inline,
+.partner-auth.is-register .pa-register-form > .v-btn {
+  grid-column: 1 / -1;
+}
+.partner-auth.is-register .pa-field {
+  gap: 5px;
+}
+.partner-auth.is-register .pa-label {
+  font-size: 12.5px;
+}
+.partner-auth.is-register .pa-control {
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+.partner-auth.is-register .pa-control input {
+  font-size: 14px;
+}
+.partner-auth.is-register .pa-more summary {
+  padding: 10px 12px;
+}
+.partner-auth.is-register .pa-more-body {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 2px 12px 12px;
+}
+.partner-auth.is-register .v-inline {
+  margin-top: 1px;
+}
+.partner-auth.is-register .vendor-auth-form .v-btn {
+  min-height: 48px;
+  margin-top: 2px;
+  font-size: 16px;
+}
+.partner-auth.is-register .vendor-auth-links {
+  margin-top: 12px;
+  font-size: 13px;
+}
 .pa-logo {
   display: flex;
   flex-direction: column;
@@ -387,6 +488,40 @@
   }
   .partner-auth .pa-card {
     border-radius: 24px;
+  }
+  .partner-auth.is-register .pa-hero {
+    position: absolute;
+    display: block;
+    padding: 16px 18px;
+  }
+  .partner-auth.is-register .vendor-auth-main {
+    padding: 16px;
+  }
+  .partner-auth.is-register .pa-card {
+    width: min(920px, 100%);
+  }
+}
+@media (max-width: 720px) {
+  .partner-auth.is-register .vendor-auth-main {
+    align-items: flex-start;
+    padding: 12px;
+  }
+  .partner-auth.is-register .pa-card {
+    width: 100%;
+    max-width: none;
+    padding: 18px 16px 20px;
+    border-radius: 18px;
+  }
+  .partner-auth.is-register .vendor-auth-form.pa-register-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .partner-auth.is-register .pa-register-form > .pa-more,
+  .partner-auth.is-register .pa-register-form > .v-inline,
+  .partner-auth.is-register .pa-register-form > .v-btn {
+    grid-column: auto;
+  }
+  .partner-auth.is-register .pa-more-body {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 480px) {
