@@ -1,5 +1,6 @@
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 export function rowsFrom(result) {
   if (Array.isArray(result)) return result;
@@ -15,19 +16,67 @@ export function oneFrom(result) {
 
 export function useRemote(loader, dependencies = []) {
   const [state, setState] = useState({ loading: true, error: '', data: null });
+  // Only the most recent request may update the screen. This stops a slow, older
+  // response (e.g. from a previous page, filter or property) from overwriting newer data,
+  // and avoids state updates after the page has been left.
+  const latestRequest = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const load = useCallback(async () => {
+    const requestId = ++latestRequest.current;
+    const isCurrent = () => mounted.current && requestId === latestRequest.current;
     setState((current) => ({ ...current, loading: true, error: '' }));
     try {
       const data = await loader();
-      setState({ loading: false, error: '', data });
+      if (isCurrent()) setState({ loading: false, error: '', data });
     } catch (error) {
-      setState({ loading: false, error: error?.response?.data?.error?.message || error?.message || 'Unable to load this information.', data: null });
+      if (isCurrent()) setState({ loading: false, error: error?.response?.data?.error?.message || error?.message || 'Unable to load this information.', data: null });
     }
   // The caller supplies stable scalar dependencies for each request.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, dependencies);
   useEffect(() => { load(); }, [load]);
-  return { ...state, reload: load, setData: (data) => setState({ loading: false, error: '', data }) };
+  return {
+    ...state,
+    reload: load,
+    setData: (data) => {
+      latestRequest.current += 1;
+      setState({ loading: false, error: '', data });
+    },
+  };
+}
+
+/**
+ * Keeps the property filter chosen in the top bar (?propertyId=) when moving between
+ * workspace pages. Usage: const scoped = useWithProperty(); <Link to={scoped('/vendor/bookings')} />
+ */
+export function useWithProperty() {
+  const [searchParams] = useSearchParams();
+  const propertyId = searchParams.get('propertyId') || '';
+  return useCallback((to) => {
+    if (!propertyId) return to;
+    const target = new URL(to, 'https://hotelupwala.local');
+    target.searchParams.set('propertyId', propertyId);
+    return `${target.pathname}${target.search}${target.hash}`;
+  }, [propertyId]);
+}
+
+/** Shared Previous / Next control. Renders nothing when there is only a single page. */
+export function Pager({ page, meta = {}, rowCount = 0, pageSize, onChange }) {
+  if (!(meta.totalPages > 1 || page > 1)) return null;
+  const atEnd = meta.totalPages ? page >= meta.totalPages : rowCount < pageSize;
+  return (
+    <div className="v-pagination">
+      <span>Page {meta.page || page}{meta.totalPages ? ` of ${meta.totalPages}` : ''}</span>
+      <div>
+        <button type="button" disabled={page <= 1} onClick={() => onChange(page - 1)}>Previous</button>
+        <button type="button" disabled={atEnd} onClick={() => onChange(page + 1)}>Next</button>
+      </div>
+    </div>
+  );
 }
 
 export function PageHeader({ eyebrow = 'Partner workspace', title, description, actions, back }) {

@@ -5,6 +5,7 @@ import { User, Vendor } from '../../../models/index.js';
 import env from '../../../config/env.js';
 import * as auth from '../services/auth.service.js';
 import { cookieName, cookieOptions, rotateSession, revokeFamilyByToken, revokeAllForUser, revokeFamily } from '../services/token.service.js';
+import { ROLES } from '../../../constants/index.js';
 
 const setCookie = (res, aud, token) => res.cookie(cookieName(aud), token, cookieOptions(aud));
 const clearCookie = (res, aud) => res.clearCookie(cookieName(aud), { ...cookieOptions(aud), maxAge: undefined });
@@ -30,7 +31,12 @@ export const authController = (audience) => ({
   login: asyncHandler(async (req, res) => {
     const r = await auth.login(audience, req.valid.body, req);
     setCookie(res, audience, r.refreshToken);
-    const extra = audience === 'vendor' ? { vendor: (await Vendor.findOne({ userId: r.user._id }))?.toJSON() } : {};
+    const vendor = audience === 'vendor'
+      ? (r.user.role === ROLES.VENDOR_STAFF
+        ? await Vendor.findById(r.user.vendorId)
+        : await Vendor.findOne({ userId: r.user._id }))
+      : null;
+    const extra = audience === 'vendor' ? { vendor: vendor?.toJSON() } : {};
     ok(res, { user: safe(r.user), accessToken: r.accessToken, ...extra });
   }),
   verifyOtp: asyncHandler(async (req, res) => ok(res, await auth.verifyContact(req.valid.body))),
@@ -41,7 +47,10 @@ export const authController = (audience) => ({
     try {
       const r = await rotateSession(presented, audience, req, async (id) => {
         const u = await User.findById(id);
-        if (!u || u.status !== 'active' || u.role !== audience) throw ApiError.unauthorized('Session is no longer valid', 'SESSION_REVOKED');
+        const roleAllowed = audience === 'vendor'
+          ? [ROLES.VENDOR, ROLES.VENDOR_STAFF].includes(u?.role)
+          : u?.role === audience;
+        if (!u || u.status !== 'active' || !roleAllowed) throw ApiError.unauthorized('Session is no longer valid', 'SESSION_REVOKED');
         return u;
       });
       setCookie(res, audience, r.refreshToken);
@@ -66,7 +75,12 @@ export const authController = (audience) => ({
   }),
   me: asyncHandler(async (req, res) => {
     const user = await User.findById(req.user._id);
-    const extra = audience === 'vendor' ? { vendor: (await Vendor.findOne({ userId: user._id }))?.toJSON() } : {};
+    const vendor = audience === 'vendor'
+      ? (user.role === ROLES.VENDOR_STAFF
+        ? await Vendor.findById(user.vendorId)
+        : await Vendor.findOne({ userId: user._id }))
+      : null;
+    const extra = audience === 'vendor' ? { vendor: vendor?.toJSON() } : {};
     ok(res, { user: safe(user), ...extra });
   }),
 });

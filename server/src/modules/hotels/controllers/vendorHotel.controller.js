@@ -15,6 +15,8 @@ import { addDays, todayIST, eachDay } from '../../../utils/dates.js';
 import { getSettings } from '../../../services/settingsService.js';
 import { HOTEL_STATUS } from '../../../constants/index.js';
 import { escapeRegex } from '../../../utils/slug.js';
+import { vendorOwnsHotel } from '../../../middlewares/auth.js';
+import { ROLES } from '../../../constants/index.js';
 
 const SENSITIVE = ['hotelName', 'address', 'city', 'state', 'propertyType', 'starRating', 'category'];
 
@@ -22,11 +24,13 @@ const SENSITIVE = ['hotelName', 'address', 'city', 'state', 'propertyType', 'sta
 export async function ownedHotel(req, id) {
   const h = await Hotel.findOne({ _id: id, vendorId: req.vendor._id, deletedAt: null });
   if (!h) throw ApiError.notFound('Hotel not found', 'HOTEL_NOT_FOUND');
+  if (!vendorOwnsHotel(req, h._id)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
   return h;
 }
 export async function ownedRoom(req, id) {
   const r = await Room.findOne({ _id: id, vendorId: req.vendor._id, deletedAt: null });
   if (!r) throw ApiError.notFound('Room not found', 'ROOM_NOT_FOUND');
+  if (!vendorOwnsHotel(req, r.hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
   return r;
 }
 
@@ -47,6 +51,7 @@ async function assertRefs({ category, amenities }) {
 }
 
 export const createHotel = asyncHandler(async (req, res) => {
+  if (req.user.role === ROLES.VENDOR_STAFF) throw ApiError.forbidden('Staff accounts cannot create properties', 'STAFF_PROPERTY_CREATE_DENIED');
   const b = req.valid.body;
   await assertRefs(b);
   const hotel = await Hotel.create({
@@ -59,7 +64,16 @@ export const createHotel = asyncHandler(async (req, res) => {
 export const listHotels = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req.valid.query);
   const { status, q, hotelId } = req.valid.query;
-  const filter = { vendorId: req.vendor._id, deletedAt: null, ...(status ? { approvalStatus: status } : {}), ...(hotelId ? { _id: hotelId } : {}) };
+  if (req.user.role === ROLES.VENDOR_STAFF && hotelId && !vendorOwnsHotel(req, hotelId)) {
+    throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
+  }
+  const filter = {
+    vendorId: req.vendor._id,
+    deletedAt: null,
+    ...(status ? { approvalStatus: status } : {}),
+    ...(hotelId ? { _id: hotelId } : {}),
+    ...(req.user.role === ROLES.VENDOR_STAFF && !hotelId ? { _id: { $in: req.user.assignedHotels || [] } } : {}),
+  };
   if (q) {
     const rx = new RegExp(escapeRegex(q), 'i');
     filter.$or = [{ hotelName: rx }, { city: rx }, { state: rx }];

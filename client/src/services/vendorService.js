@@ -30,8 +30,16 @@ export const vendorService = {
   deleteKycDocument: (id) => vendorApi.delete(`/vendor/kyc/documents/${id}`).then((r) => r.data.data),
   submitKyc: () => vendorApi.post('/vendor/kyc/submit').then((r) => r.data.data),
 
+  // Staff
+  listStaff: (params) => vendorApi.get('/vendor/staff', { params }).then((r) => r.data),
+  createStaff: (payload) => vendorApi.post('/vendor/staff', payload).then((r) => r.data.data),
+  updateStaff: (id, payload) =>
+    vendorApi.patch(`/vendor/staff/${id}`, payload).then((r) => r.data.data),
+  removeStaff: (id) =>
+    vendorApi.delete(`/vendor/staff/${id}`).then((r) => r.data.data),
+
   // Dashboard
-  dashboard: () => vendorApi.get('/vendor/dashboard').then((r) => r.data.data),
+  dashboard: (params) => vendorApi.get('/vendor/dashboard', { params }).then((r) => r.data.data),
   analytics: (params) => vendorApi.get('/vendor/analytics', { params }).then((r) => r.data.data),
 
   // Hotels
@@ -102,7 +110,8 @@ export const vendorService = {
     vendorApi.post(`/vendor/bookings/${id}/cancel`, { reason }).then((r) => r.data.data),
 
   // Finance
-  financeSummary: () => vendorApi.get('/vendor/finance/summary').then((r) => r.data.data),
+  financeSummary: (params) =>
+    vendorApi.get('/vendor/finance/summary', { params }).then((r) => r.data.data),
   financeTransactions: (params) =>
     vendorApi.get('/vendor/finance/transactions', { params }).then((r) => r.data),
   financeStatement: (params) =>
@@ -119,4 +128,9 @@ export const vendorService = {
 
   // Promotions
   listPromotions: (params) => vendorApi.get('/vendor/promotions', { params }).then((r) => r.data),
+  createPromotion: (payload) => vendorApi.post('/vendor/promotions', payload).then((r) => r.data.data),
+  updatePromotion: (id, payload) =>
+    vendorApi.patch(`/vendor/promotions/${id}`, payload).then((r) => r.data.data),
+  deletePromotion: (id) =>
+    vendorApi.delete(`/vendor/promotions/${id}`).then((r) => r.data.data),
 };

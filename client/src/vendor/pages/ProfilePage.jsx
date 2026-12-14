@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, FileCheck2, ImagePlus, KeyRound, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { authApi } from '../../services/authService.js';

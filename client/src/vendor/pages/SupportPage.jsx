@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, CircleHelp, MessageSquareText, Plus, Send } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { engagementService } from '../../services/engagementService.js';
 import { extractError } from '../../utils/format.js';
@@ -15,6 +15,8 @@ export default function SupportPage() {
 
 function TicketList() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const ticketsView = searchParams.get('view') === 'tickets';
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ subject: '', message: '', category: 'other', priority: 'normal' });
@@ -46,7 +48,7 @@ function TicketList() {
   ];
 
   return <>
-    <PageHeader title="Partner support" description="Raise a request or follow up on an existing conversation."
+    <PageHeader title={ticketsView ? 'Support Tickets' : 'Partner support'} description="Raise a request or follow up on an existing conversation."
       actions={<button className="v-btn" onClick={() => setOpen((v) => !v)}><Plus size={15} /> New request</button>} />
     {open && <Card title="Tell us how we can help" style={{ marginBottom: 16 }}><CardBody>
       <form onSubmit={createTicket}>

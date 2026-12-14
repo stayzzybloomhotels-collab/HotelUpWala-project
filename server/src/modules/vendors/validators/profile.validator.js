@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import * as c from '../../../validators/common.js';
+import { VENDOR_STAFF_PERMISSIONS } from '../../../constants/index.js';
 
 export const customerProfile = z.object({
   name: c.name.optional(), email: c.email.optional(), mobile: c.mobile.optional(),
@@ -20,6 +21,21 @@ export const kycDetails = z.object({
 export const vendorProfile = z.object({
   ownerName: z.string().trim().min(2).max(100).optional(), businessMobile: c.mobile.optional(), businessEmail: c.email.optional(), about: z.string().trim().max(1500).optional(),
   businessAddress: z.object({ line1: z.string().trim().max(200), line2: z.string().trim().max(200).optional(), city: z.string().trim().max(80), state: z.string().trim().max(80), postalCode: z.string().trim().max(10) }).partial().optional(),
+}).strict();
+
+export const staffCreate = z.object({
+  name: c.name,
+  email: c.email,
+  mobile: c.mobile.optional(),
+  password: c.password,
+  permissions: z.array(z.enum(VENDOR_STAFF_PERMISSIONS)).max(VENDOR_STAFF_PERMISSIONS.length).default([]),
+  assignedHotels: z.array(c.objectId).max(200).default([]),
+}).strict();
+
+export const staffUpdate = z.object({
+  status: z.enum(['active', 'blocked', 'suspended']).optional(),
+  permissions: z.array(z.enum(VENDOR_STAFF_PERMISSIONS)).max(VENDOR_STAFF_PERMISSIONS.length).optional(),
+  assignedHotels: z.array(c.objectId).max(200).optional(),
 }).strict();
 
 const promotionFields = {

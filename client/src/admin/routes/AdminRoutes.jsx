@@ -10,6 +10,8 @@ import DashboardPage from '../pages/DashboardPage.jsx';
 import { HotelsPage } from '../pages/HotelsPage.jsx';
 import { HomepageManagementPage } from '../pages/HomepageManagementPage.jsx';
 import { InboxPage } from '../pages/InboxPage.jsx';
+import { InventoryMonitorPage } from '../pages/InventoryMonitorPage.jsx';
+import { OTAPage } from '../pages/OTAPage.jsx';
 import { LedgerPage } from '../pages/LedgerPage.jsx';
 import { PaymentsPage } from '../pages/PaymentsPage.jsx';
 import { PayoutsPage } from '../pages/PayoutsPage.jsx';
@@ -43,6 +45,8 @@ const AdminRoutes = [
       { path: 'audit', element: <AuditPage /> },
       { path: 'admins', element: <AdminsPage /> },
       { path: 'reports', element: <ReportsPage /> },
+       { path: 'inventory', element: <InventoryMonitorPage /> },
+       { path: 'ota', element: <OTAPage /> },
     ],
   },
 ];

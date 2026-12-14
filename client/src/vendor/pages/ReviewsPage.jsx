@@ -1,15 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { MessageSquareText, Star } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { vendorService } from '../../services/vendorService.js';
 import { extractError } from '../../utils/format.js';
-import { Card, CardBody, Empty, ErrorBox, Field, Loading, PageHeader, Table, displayDate, recordId, rowsFrom, useRemote } from '../components/shared.jsx';
+import { Card, ErrorBox, Loading, PageHeader, Table, displayDate, recordId, rowsFrom, useRemote } from '../components/shared.jsx';
 
 const pageSize = 12;
 
 export default function ReviewsPage() {
+  const [searchParams] = useSearchParams();
+  const propertyId = searchParams.get('propertyId') || '';
+  const feedbackView = searchParams.get('view') === 'feedback';
   const [page, setPage] = useState(1);
-  const state = useRemote(() => vendorService.listReviews({ page, limit: pageSize }), [page]);
+  useEffect(() => setPage(1), [propertyId]);
+  const state = useRemote(
+    () => vendorService.listReviews({ page, limit: pageSize, ...(propertyId ? { hotelId: propertyId } : {}) }),
+    [page, propertyId],
+  );
   const rows = rowsFrom(state.data);
   const meta = state.data?.meta || {};
 
@@ -23,7 +31,10 @@ export default function ReviewsPage() {
   ];
 
   return <>
-    <PageHeader title="Guest reviews" description="Read what guests share about their stay and respond thoughtfully." />
+    <PageHeader
+      title={feedbackView ? 'Guest Feedback' : 'Guest reviews'}
+      description="Read what guests share about their stay and respond thoughtfully."
+    />
     {state.loading ? <Loading message="Loading guest reviews…" /> : state.error ? <ErrorBox message={state.error} onRetry={state.reload} /> :
       <Card><Table columns={columns} rows={rows} empty={{ icon: Star, title: 'No guest reviews yet', description: 'Reviews will show up here once guests share feedback about your properties.' }} />
         {(meta.totalPages > 1 || page > 1) && <div className="v-pagination"><span>Page {meta.page || page}{meta.totalPages ? ` of ${meta.totalPages}` : ''}</span><div><button disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>Previous</button><button disabled={meta.totalPages ? page >= meta.totalPages : rows.length < pageSize} onClick={() => setPage((v) => v + 1)}>Next</button></div></div>}

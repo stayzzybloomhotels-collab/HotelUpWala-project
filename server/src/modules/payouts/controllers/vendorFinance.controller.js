@@ -8,16 +8,22 @@ import { toCsv, sendCsv } from '../../../utils/csv.js';
 import { round2 } from '../../../utils/money.js';
 import { audit } from '../../audit/services/audit.service.js';
 import ApiError from '../../../utils/ApiError.js';
+import { vendorOwnsHotel } from '../../../middlewares/auth.js';
+import { ROLES } from '../../../constants/index.js';
 
 const dateFilter = (from, to) => (from || to ? { createdAt: { ...(from && { $gte: parseDateOnly(from) }), ...(to && { $lt: addDays(parseDateOnly(to), 1) }) } } : {});
 
 async function bookingScope(req) {
   const { hotelId } = req.valid.query;
-  if (!hotelId) return {};
-  if (!(await Hotel.exists({ _id: hotelId, vendorId: req.vendor._id, deletedAt: null }))) {
+  if (!hotelId && req.user.role !== ROLES.VENDOR_STAFF) return {};
+  if (hotelId && !vendorOwnsHotel(req, hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
+  if (hotelId && !(await Hotel.exists({ _id: hotelId, vendorId: req.vendor._id, deletedAt: null }))) {
     throw ApiError.notFound('Hotel not found', 'HOTEL_NOT_FOUND');
   }
-  const ids = await Booking.find({ vendorId: req.vendor._id, hotelId }).select('_id').lean();
+  const ids = await Booking.find({
+    vendorId: req.vendor._id,
+    ...(hotelId ? { hotelId } : { hotelId: { $in: req.user.assignedHotels || [] } }),
+  }).select('_id').lean();
   return { bookingId: { $in: ids.map((b) => b._id) } };
 }
 

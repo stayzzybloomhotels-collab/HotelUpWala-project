@@ -5,16 +5,22 @@ import BookingsPage from '../pages/BookingsPage.jsx';
 import { BookingDetailPage } from '../pages/BookingDetailPage.jsx';
 import DashboardPage from '../pages/DashboardPage.jsx';
 import AnalyticsPage from '../pages/AnalyticsPage.jsx';
+import AccountSettingsPage from '../pages/AccountSettingsPage.jsx';
 import EarningsPage from '../pages/EarningsPage.jsx';
+import FinanceLedgerPage from '../pages/FinanceLedgerPage.jsx';
+import FrontDeskPage from '../pages/FrontDeskPage.jsx';
+import HelpCentrePage from '../pages/HelpCentrePage.jsx';
 import InventoryPage from '../pages/InventoryPage.jsx';
 import NotificationsPage from '../pages/NotificationsPage.jsx';
 import ProfilePage from '../pages/ProfilePage.jsx';
+import PromotionsPage from '../pages/PromotionsPage.jsx';
 import PropertiesPage from '../pages/PropertiesPage.jsx';
 import { PropertyDetailPage } from '../pages/PropertyDetailPage.jsx';
 import { PropertyFormPage } from '../pages/PropertyFormPage.jsx';
 import ReviewsPage from '../pages/ReviewsPage.jsx';
 import RoomsPage from '../pages/RoomsPage.jsx';
 import SupportPage from '../pages/SupportPage.jsx';
+import StaffManagementPage from '../pages/StaffManagementPage.jsx';
 import VendorAuthPage from '../pages/VendorAuthPage.jsx';
 import WorkspaceModulePage from '../pages/WorkspaceModulePage.jsx';
 import VendorLayout, { VendorOnlyLayout } from '../layouts/VendorLayout.jsx';
@@ -40,6 +46,7 @@ const VendorRoutes = [
           { index: true, element: <Navigate to="/vendor/dashboard" replace /> },
           { path: 'dashboard', element: <DashboardPage /> },
           { path: 'analytics', element: <AnalyticsPage /> },
+          { path: 'account-settings', element: <AccountSettingsPage /> },
           { path: 'modules/:moduleKey', element: <WorkspaceModulePage /> },
           { path: 'onboarding', element: <ProfilePage onboarding /> },
           { path: 'hotels', element: <PropertiesPage /> },
@@ -50,14 +57,27 @@ const VendorRoutes = [
           { path: 'properties/:hotelId', element: <PropertyDetailPage /> },
           { path: 'rooms', element: <InventoryPage /> },
           { path: 'inventory', element: <InventoryPage /> },
-          { path: 'bookings', element: <BookingsPage /> },
+          { path: 'bookings', element: <BookingsPage key="all" /> },
           { path: 'bookings/:bookingId', element: <BookingDetailPage /> },
+          { path: 'upcoming-bookings', element: <BookingsPage key="upcoming" preset="upcoming" /> },
+          { path: 'cancelled-bookings', element: <BookingsPage key="cancelled" preset="cancelled" /> },
+          { path: 'check-in', element: <FrontDeskPage key="check-in" mode="check-in" /> },
+          { path: 'check-out', element: <FrontDeskPage key="check-out" mode="check-out" /> },
+          { path: 'guest-management', element: <FrontDeskPage key="guest-management" mode="guest-management" /> },
           { path: 'earnings', element: <EarningsPage /> },
+          { path: 'booking-transactions', element: <FinanceLedgerPage key="transactions" view="transactions" /> },
+          { path: 'settlements', element: <FinanceLedgerPage key="settlements" view="settlements" /> },
+          { path: 'invoices-statements', element: <FinanceLedgerPage key="statement" view="statement" /> },
+          { path: 'commission-details', element: <FinanceLedgerPage key="commission" view="commission" /> },
           { path: 'profile', element: <ProfilePage /> },
+          { path: 'staff-management', element: <StaffManagementPage key="staff" /> },
+          { path: 'roles-permissions', element: <StaffManagementPage key="roles" view="roles" /> },
+          { path: 'promotions', element: <PromotionsPage /> },
           { path: 'reviews', element: <ReviewsPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
           { path: 'support', element: <SupportPage /> },
           { path: 'support/:ticketId', element: <SupportPage /> },
+          { path: 'help-centre', element: <HelpCentrePage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { BarChart3, CalendarDays, CircleDollarSign, Percent, TrendingUp } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowDownToLine, BarChart3, CalendarDays, CircleDollarSign, Percent, TrendingUp } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -18,6 +19,13 @@ const periods = [
   { value: 'month', label: 'This month' },
 ];
 
+const reportInfo = {
+  revenue: { title: 'Revenue Reports', description: 'Revenue, ADR, RevPAR and property earnings from the live analytics API.' },
+  occupancy: { title: 'Occupancy Reports', description: 'Available room nights, occupied nights and occupancy performance.' },
+  bookings: { title: 'Booking Reports', description: 'Paid bookings, cancellations and monthly booking trends.' },
+  property: { title: 'Property Performance', description: 'Property-wise bookings, occupancy and net earnings.' },
+};
+
 function dateRange(period) {
   const now = new Date();
   const to = now.toISOString().slice(0, 10);
@@ -29,8 +37,11 @@ function dateRange(period) {
 }
 
 export default function AnalyticsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const propertyId = searchParams.get('propertyId') || '';
+  const report = searchParams.get('report') || '';
   const [period, setPeriod] = useState('30d');
-  const [hotelId, setHotelId] = useState('');
+  const [hotelId, setHotelId] = useState(propertyId);
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const range = period === 'custom'
@@ -48,6 +59,47 @@ export default function AnalyticsPage() {
   const properties = rowsFrom(hotelsState.data);
   const trend = analytics.monthlyTrend || [];
   const performance = analytics.propertyPerformance || [];
+  const info = reportInfo[report];
+
+  useEffect(() => setHotelId(propertyId), [propertyId]);
+
+  const changeHotel = (value) => {
+    setHotelId(value);
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('propertyId', value);
+    else next.delete('propertyId');
+    setSearchParams(next, { replace: true });
+  };
+
+  const exportCsv = () => {
+    const rows = [
+      ['Metric', 'Value'],
+      ['Paid bookings', totals.bookings ?? 0],
+      ['Gross revenue', totals.grossRevenue ?? 0],
+      ['Room revenue', totals.roomRevenue ?? 0],
+      ['Occupied room nights', totals.occupiedRoomNights ?? 0],
+      ['Available room nights', totals.availableRoomNights ?? 0],
+      ['ADR', totals.adr ?? 0],
+      ['RevPAR', totals.revpar ?? 0],
+      ['Cancellation rate', totals.cancellationRate ?? 0],
+      [],
+      ['Property', 'Bookings', 'Occupancy', 'Gross revenue', 'Net earnings'],
+      ...performance.map((row) => [
+        row.hotelName || '',
+        row.bookings ?? 0,
+        row.occupancyRate ?? '',
+        row.grossRevenue ?? 0,
+        row.netEarnings ?? 0,
+      ]),
+    ];
+    const csv = rows.map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `hotelupwala-${report || 'analytics'}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
   const columns = [
     { key: 'hotelName', label: 'Property', render: (row) => <><b className="v-table-primary">{row.hotelName}</b><span className="v-table-sub">{row.city || 'Location unavailable'}</span></> },
@@ -60,14 +112,15 @@ export default function AnalyticsPage() {
   return <>
     <PageHeader
       eyebrow="Business intelligence"
-      title="Performance analytics"
-      description="Real booking, revenue and occupancy metrics calculated from your vendor account."
+      title={info?.title || 'Performance analytics'}
+      description={info?.description || 'Real booking, revenue and occupancy metrics calculated from your vendor account.'}
+      actions={<button className="v-btn secondary" onClick={exportCsv} disabled={state.loading}><ArrowDownToLine size={15} /> Export CSV</button>}
     />
     <Card title="Reporting filters">
       <CardBody>
         <div className="v-form-grid">
           <Field label="Period" value={period} onChange={setPeriod} options={[...periods, { value: 'custom', label: 'Custom range' }]} />
-          <Field label="Property" value={hotelId} onChange={setHotelId} options={properties.map((hotel) => ({ value: recordId(hotel), label: hotel.hotelName || 'Property' }))} />
+          <Field label="Property" value={hotelId} onChange={changeHotel} options={properties.map((hotel) => ({ value: recordId(hotel), label: hotel.hotelName || 'Property' }))} />
           {period === 'custom' && <>
             <Field label="From" type="date" value={customFrom} onChange={setCustomFrom} />
             <Field label="To" type="date" value={customTo} onChange={setCustomTo} min={customFrom} />
@@ -78,13 +131,16 @@ export default function AnalyticsPage() {
 
     {state.loading ? <Loading message="Calculating performance…" /> : state.error ? <ErrorBox message={state.error} onRetry={state.reload} /> : <>
       <div className="v-stat-grid" style={{ marginTop: 16 }}>
-        <Stat icon={CalendarDays} label="Paid bookings" value={totals.bookings ?? 0} note="Confirmed and completed stays" />
-        <Stat icon={CircleDollarSign} label="Gross revenue" value={money(totals.grossRevenue)} note="Total booking value" />
-        <Stat icon={TrendingUp} label="Average daily rate" value={money(totals.adr)} note="Room revenue per occupied night" />
-        <Stat icon={Percent} label="Cancellation rate" value={`${totals.cancellationRate ?? 0}%`} note="Cancelled bookings in this period" />
+        {(!report || report === 'bookings') && <Stat icon={CalendarDays} label="Paid bookings" value={totals.bookings ?? 0} note="Confirmed and completed stays" />}
+        {(!report || report === 'revenue' || report === 'bookings') && <Stat icon={CircleDollarSign} label="Gross revenue" value={money(totals.grossRevenue)} note="Total booking value" />}
+        {(!report || report === 'revenue') && <Stat icon={TrendingUp} label="Average daily rate" value={money(totals.adr)} note="Room revenue per occupied night" />}
+        {(!report || report === 'occupancy') && <Stat icon={TrendingUp} label="RevPAR" value={money(totals.revpar)} note="Room revenue per available night" />}
+        {(!report || report === 'occupancy') && <Stat icon={CalendarDays} label="Occupied room nights" value={totals.occupiedRoomNights ?? 0} note="Paid stays in this period" />}
+        {(!report || report === 'occupancy') && <Stat icon={CalendarDays} label="Available room nights" value={totals.availableRoomNights ?? 0} note="Inventory available in this period" />}
+        {(!report || report === 'bookings') && <Stat icon={Percent} label="Cancellation rate" value={`${totals.cancellationRate ?? 0}%`} note="Cancelled bookings in this period" />}
       </div>
 
-      <div className="v-grid-two">
+      {(!report || report === 'revenue' || report === 'occupancy' || report === 'bookings') && <div className="v-grid-two">
         <Card title="Revenue trend">
           <CardBody>
             {trend.length ? <div style={{ width: '100%', height: 250 }}>
@@ -115,15 +171,15 @@ export default function AnalyticsPage() {
             </div> : <p className="v-alert">No booking trend is available for this period.</p>}
           </CardBody>
         </Card>
-      </div>
+      </div>}
 
-      <Card title="Property performance" style={{ marginTop: 16 }}>
+      {(!report || report === 'property' || report === 'revenue' || report === 'occupancy') && <Card title="Property performance" style={{ marginTop: 16 }}>
         <Table
           columns={columns}
           rows={performance}
           empty={{ icon: BarChart3, title: 'No property performance', description: 'Performance appears after properties and paid bookings are recorded.' }}
         />
-      </Card>
+      </Card>}
     </>}
   </>;
 }

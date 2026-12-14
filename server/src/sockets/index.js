@@ -18,7 +18,12 @@ export function initSockets(httpServer) {
       const user = await User.findById(p.sub).select('role status tokenVersion').lean();
       if (!user || user.status !== 'active' || user.tokenVersion !== p.tv) return next(new Error('AUTH_INVALID'));
       socket.data.user = { id: String(user._id), role: user.role };
-      if (user.role === 'vendor') socket.data.vendorId = String((await Vendor.findOne({ userId: user._id }).select('_id').lean())?._id || '');
+      if (['vendor', 'vendor_staff'].includes(user.role)) {
+        const vendor = user.role === 'vendor_staff'
+          ? await Vendor.findById(user.vendorId).select('_id').lean()
+          : await Vendor.findOne({ userId: user._id }).select('_id').lean();
+        socket.data.vendorId = String(vendor?._id || '');
+      }
       next();
     } catch { next(new Error('AUTH_INVALID')); }
   });

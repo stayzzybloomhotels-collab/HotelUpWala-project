@@ -3,9 +3,14 @@ import { ok, created, paginated } from '../../../utils/response.js';
 import ApiError from '../../../utils/ApiError.js';
 import { Coupon, CouponRedemption, Hotel } from '../../../models/index.js';
 import { escapeRegex } from '../../../utils/slug.js';
+import { vendorOwnsHotel } from '../../../middlewares/auth.js';
+import { ROLES } from '../../../constants/index.js';
 
 async function ownedHotels(req, ids) {
   const unique = [...new Set(ids.map(String))];
+  if (unique.some((id) => !vendorOwnsHotel(req, id))) {
+    throw ApiError.forbidden('This staff account is not assigned to one of these properties', 'PROPERTY_ACCESS_DENIED');
+  }
   const count = await Hotel.countDocuments({ _id: { $in: unique }, vendorId: req.vendor._id, deletedAt: null });
   if (count !== unique.length) throw ApiError.badRequest('A selected property is not owned by this vendor', 'INVALID_PROPERTY');
   return unique;
@@ -19,7 +24,12 @@ async function ownedPromotion(req, id) {
 
 export const list = asyncHandler(async (req, res) => {
   const { page, limit, active, q } = req.valid.query;
-  const filter = { vendorId: req.vendor._id, ...(active !== undefined && { active }), ...(q && { code: { $regex: escapeRegex(q), $options: 'i' } }) };
+  const filter = {
+    vendorId: req.vendor._id,
+    ...(active !== undefined && { active }),
+    ...(q && { code: { $regex: escapeRegex(q), $options: 'i' } }),
+    ...(req.user.role === ROLES.VENDOR_STAFF ? { applicableHotels: { $in: req.user.assignedHotels || [] } } : {}),
+  };
   const [items, total] = await Promise.all([
     Coupon.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Coupon.countDocuments(filter),

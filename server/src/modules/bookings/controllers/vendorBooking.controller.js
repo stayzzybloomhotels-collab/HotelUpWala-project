@@ -8,11 +8,14 @@ import { escapeRegex } from '../../../utils/slug.js';
 import { parseDateOnly, todayIST, addDays } from '../../../utils/dates.js';
 import { round2 } from '../../../utils/money.js';
 import { audit } from '../../audit/services/audit.service.js';
+import { vendorOwnsHotel } from '../../../middlewares/auth.js';
+import { ROLES } from '../../../constants/index.js';
 
 /** Object-level authorisation: the vendor id comes from the verified token (req.vendor), never from the request. */
 const owned = async (req, id) => {
   const b = await Booking.findOne({ _id: id, vendorId: req.vendor._id });
   if (!b) throw ApiError.notFound('Booking not found', 'BOOKING_NOT_FOUND');
+  if (!vendorOwnsHotel(req, b.hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
   return b;
 };
 const PAID_STATES = ['confirmed', 'pending', 'completed'];
@@ -27,11 +30,13 @@ function rangeFilter(from, to) {
   };
 }
 
-async function propertyPerformance(vendorId, hotelId, range) {
+async function propertyPerformance(vendorId, hotelId, range, assignedHotelIds) {
   const properties = await Hotel.find({
     vendorId,
     deletedAt: null,
-    ...(hotelId && { _id: hotelId }),
+    ...(hotelId
+      ? { _id: hotelId }
+      : assignedHotelIds?.length ? { _id: { $in: assignedHotelIds } } : {}),
   }).select('_id hotelName city approvalStatus isActive vendorActive').lean();
   if (!properties.length) return [];
   const hotelIds = properties.map((hotel) => hotel._id);
@@ -109,7 +114,12 @@ export const list = asyncHandler(async (req, res) => {
     paymentStatus, todayCheckIn, todayCheckOut, currentlyStaying, upcomingCheckOut,
   } = req.valid.query;
   const f = { vendorId: req.vendor._id, bookingStatus: status ? status : { $nin: ['payment_pending', 'failed', 'expired'] } }; // unpaid checkouts are not the vendor's business
-  if (hotelId) f.hotelId = hotelId;
+  if (hotelId) {
+    if (!vendorOwnsHotel(req, hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
+    f.hotelId = hotelId;
+  } else if (req.user.role === ROLES.VENDOR_STAFF) {
+    f.hotelId = { $in: req.user.assignedHotels || [] };
+  }
   if (paymentStatus) f.paymentStatus = paymentStatus;
   const today = todayIST();
   if (todayCheckIn) {
@@ -163,6 +173,7 @@ export const cancel = asyncHandler(async (req, res) => {
 export const dashboard = asyncHandler(async (req, res) => {
   const vendorId = req.vendor._id;
   const { hotelId, from, to } = req.valid.query;
+  if (hotelId && !vendorOwnsHotel(req, hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
   if (hotelId && !(await Hotel.exists({ _id: hotelId, vendorId, deletedAt: null }))) {
     throw ApiError.notFound('Hotel not found', 'HOTEL_NOT_FOUND');
   }
@@ -170,7 +181,10 @@ export const dashboard = asyncHandler(async (req, res) => {
   const tomorrow = addDays(today, 1);
   const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
   const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1));
-  const scope = { vendorId, ...(hotelId && { hotelId }) };
+  const scope = {
+    vendorId,
+    ...(hotelId ? { hotelId } : req.user.role === ROLES.VENDOR_STAFF ? { hotelId: { $in: req.user.assignedHotels || [] } } : {}),
+  };
   const bookingRange = rangeFilter(from, to);
   const propertyBookingIds = hotelId
     ? await Booking.find({ vendorId, hotelId }).select('_id').lean()
@@ -196,7 +210,7 @@ export const dashboard = asyncHandler(async (req, res) => {
     Booking.find({ ...scope, bookingStatus: { $nin: ['payment_pending', 'failed', 'expired'] }, ...bookingRange }).sort({ createdAt: -1 }).limit(5).lean(),
     VendorLedger.aggregate([{ $match: { vendorId, type: 'booking_credit', ...ledgerScope, ...ledgerRange } }, { $group: { _id: null, gross: { $sum: '$grossAmount' }, commission: { $sum: '$commissionAmount' }, net: { $sum: '$pendingDelta' }, bookings: { $sum: 1 } } }]),
     Booking.countDocuments({ ...scope, 'cancellationRequest.status': 'requested', ...bookingRange }),
-    propertyPerformance(vendorId, hotelId, bookingRange),
+    propertyPerformance(vendorId, hotelId, bookingRange, req.user.role === ROLES.VENDOR_STAFF ? req.user.assignedHotels : undefined),
   ]);
   ok(res, {
     totalProperties: properties, activeProperties, pendingProperties, totalRoomTypes, totalRooms: roomCapacity[0]?.rooms ?? 0, todaysReservations: todayReservations, totalBookings, todaysCheckIns: checkIns, todaysCheckOuts: checkOuts, pendingBookings: pending, cancellationRequests: cancelReq,
@@ -211,10 +225,14 @@ export const dashboard = asyncHandler(async (req, res) => {
 export const analytics = asyncHandler(async (req, res) => {
   const vendorId = req.vendor._id;
   const { hotelId, from, to } = req.valid.query;
+  if (hotelId && !vendorOwnsHotel(req, hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
   if (hotelId && !(await Hotel.exists({ _id: hotelId, vendorId, deletedAt: null }))) {
     throw ApiError.notFound('Hotel not found', 'HOTEL_NOT_FOUND');
   }
-  const scope = { vendorId, ...(hotelId && { hotelId }) };
+  const scope = {
+    vendorId,
+    ...(hotelId ? { hotelId } : req.user.role === ROLES.VENDOR_STAFF ? { hotelId: { $in: req.user.assignedHotels || [] } } : {}),
+  };
   const bookingRange = rangeFilter(from, to);
   const inventoryRange = from || to
     ? { date: { ...(from && { $gte: parseDateOnly(from) }), ...(to && { $lte: parseDateOnly(to) }) } }
@@ -229,7 +247,7 @@ export const analytics = asyncHandler(async (req, res) => {
       { $match: { ...scope, ...inventoryRange } },
       { $group: { _id: null, totalRooms: { $sum: '$totalRooms' }, bookedRooms: { $sum: '$bookedRooms' } } },
     ]),
-    propertyPerformance(vendorId, hotelId, bookingRange),
+    propertyPerformance(vendorId, hotelId, bookingRange, req.user.role === ROLES.VENDOR_STAFF ? req.user.assignedHotels : undefined),
   ]);
   const paid = bookings.filter((b) => PAID_STATES.includes(b.bookingStatus));
   const cancelled = bookings.filter((b) => b.bookingStatus === 'cancelled');

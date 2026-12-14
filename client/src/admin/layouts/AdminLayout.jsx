@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, Banknote, Building2, ChevronLeft, ChevronRight, CircleHelp,
-  ClipboardList, CreditCard, FileBarChart, FileText, Hotel, KeyRound, LayoutDashboard, PanelsTopLeft,
-  LogOut, Menu, MessageSquare, Settings, ShieldCheck, TicketPercent, Users, Wallet, X,
+  CalendarRange, ClipboardList, CreditCard, FileBarChart, FileText, Hotel, KeyRound, LayoutDashboard, PanelsTopLeft,
+  LogOut, Menu, MessageSquare, Network, Settings, ShieldCheck, TicketPercent, Users, Wallet, X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -27,6 +27,7 @@ const groups = [
     title: 'Operations',
     links: [
       ['/bookings', 'Bookings', ClipboardList, 'bookings.view'],
+      ['/inventory', 'Inventory monitor', CalendarRange, 'hotels.view'],
       ['/payments', 'Payments & refunds', CreditCard, 'payments.view'],
       ['/payouts', 'Payouts', Wallet, 'payouts.manage'],
       ['/ledger', 'Vendor ledger', Banknote, 'payouts.manage'],
@@ -40,6 +41,7 @@ const groups = [
       ['/homepage', 'Homepage management', PanelsTopLeft, 'content.manage'],
       ['/catalogue', 'Master data & CMS', FileText, 'content.manage'],
       ['/coupons', 'Coupons', TicketPercent, 'coupons.manage'],
+      ['/ota', 'OTA & channels', Network, 'settings.manage'],
       ['/settings', 'Settings', Settings, 'settings.manage'],
       ['/audit', 'Audit log', Activity, 'audit.view'],
       ['/admins', 'Administrators', ShieldCheck, 'admins.manage'],

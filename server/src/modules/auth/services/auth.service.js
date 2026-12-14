@@ -80,7 +80,10 @@ export async function resendOtp({ identifier, channel }) {
 export async function login(audience, { identifier, password }, req) {
   const { user } = await findByIdentifier(identifier);
   const invalid = () => ApiError.unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
-  if (!user || user.role !== audience) { await bcrypt.compare(password, DUMMY_HASH); throw invalid(); }
+  const roleAllowed = audience === ROLES.VENDOR
+    ? [ROLES.VENDOR, ROLES.VENDOR_STAFF].includes(user?.role)
+    : user?.role === audience;
+  if (!user || !roleAllowed) { await bcrypt.compare(password, DUMMY_HASH); throw invalid(); }
   if (user.lockUntil && user.lockUntil > new Date()) throw ApiError.tooMany('Account temporarily locked after too many failed attempts. Try again later.', 'ACCOUNT_LOCKED');
   const okPw = await user.comparePassword(password);
   if (!okPw) {
@@ -117,7 +120,8 @@ export async function forgotPassword({ email }, audience, req) {
     const base = (audience === ROLES.VENDOR ? env.vendorClientOrigins[0] : null)
       || env.customerClientOrigins[0]
       || '';
-    const link = `${base}/${user.role === 'customer' ? '' : `${user.role}/`}reset-password?token=${token}`;
+    const rolePath = user.role === ROLES.VENDOR_STAFF ? ROLES.VENDOR : user.role;
+    const link = `${base}/${rolePath === 'customer' ? '' : `${rolePath}/`}reset-password?token=${token}`;
     await sendMail({ to: user.email, ...resetPasswordEmail({ name: user.name, link, minutes: 30 }) });
   }
   return { sent: true }; // identical response whether or not the email exists

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Building2, Eye, Pencil, Plus, Trash2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { vendorService } from "../../services/vendorService.js";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -8,9 +8,15 @@ import { extractError, resolveMediaUrl } from "../../utils/format.js";
 import { Card, ErrorBox, Loading, PageHeader, Status, Table, recordId, rowsFrom, useRemote } from "../components/shared.jsx";
 
 export default function PropertiesPage() {
+  const [searchParams] = useSearchParams();
+  const propertyId = searchParams.get("propertyId") || "";
   const auth = useAuth('vendor');
   const [page, setPage] = useState(1);
-  const state = useRemote(() => vendorService.listHotels({ page, limit: 15 }), [page]);
+  useEffect(() => setPage(1), [propertyId]);
+  const state = useRemote(
+    () => vendorService.listHotels({ page, limit: 15, ...(propertyId ? { hotelId: propertyId } : {}) }),
+    [page, propertyId],
+  );
   const rows = rowsFrom(state.data);
   const meta = state.data?.meta || {};
   const [busy, setBusy] = useState('');

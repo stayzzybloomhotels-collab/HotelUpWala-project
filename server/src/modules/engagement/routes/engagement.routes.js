@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../../../middlewares/validate.js';
-import { authenticate, authorize, vendorGuard } from '../../../middlewares/auth.js';
+import { authenticate, authorize, vendorGuard, requireVendorPermission } from '../../../middlewares/auth.js';
 import * as c from '../controllers/engagement.controller.js';
 import * as v from '../validators/engagement.validator.js';
 import { idParam } from '../../../validators/common.js';
@@ -15,15 +15,15 @@ r.post('/customer/reviews', authenticate, authorize('customer'), validate({ body
 r.get('/customer/reviews', authenticate, authorize('customer'), c.myReviews);
 r.get('/customer/reviews/eligible-bookings', authenticate, authorize('customer'), c.reviewableBookings);
 // vendor
-r.get('/vendor/reviews', ...vendorGuard, validate({ query: v.vendorReviewQuery }), c.vendorReviews);
-r.post('/vendor/reviews/:id/reply', ...vendorGuard, validate({ params: idParam, body: v.replyBody }), c.replyReview);
+r.get('/vendor/reviews', ...vendorGuard, requireVendorPermission('reviews.manage'), validate({ query: v.vendorReviewQuery }), c.vendorReviews);
+r.post('/vendor/reviews/:id/reply', ...vendorGuard, requireVendorPermission('reviews.manage'), validate({ params: idParam, body: v.replyBody }), c.replyReview);
 // every role: own notifications
 r.get('/notifications', authenticate, validate({ query: v.notificationQuery }), c.notifications);
 r.get('/notifications/unread-count', authenticate, c.unreadCount);
 r.post('/notifications/read-all', authenticate, c.markAllRead);
 r.post('/notifications/:id/read', authenticate, validate({ params: idParam }), c.markRead);
 // support (customer + vendor)
-r.use('/support', authenticate, authorize('customer', 'vendor'));
+r.use('/support', authenticate, authorize('customer', 'vendor', 'vendor_staff'));
 r.post('/support/tickets', validate({ body: v.ticketBody }), c.createTicket);
 r.get('/support/tickets', validate({ query: v.ticketQuery }), c.myTickets);
 r.get('/support/tickets/:id', validate({ params: idParam }), c.getTicket);

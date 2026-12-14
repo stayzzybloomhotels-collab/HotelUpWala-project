@@ -242,4 +242,19 @@ export const adminService = {
     adminApi.post("/admin/admins", payload).then((r) => r.data.data),
   updateAdmin: (id, payload) =>
     adminApi.patch(`/admin/admins/${id}`, payload).then((r) => r.data.data),
+
+  // OTA framework
+  listOTAProviders: (params) =>
+    adminApi.get("/admin/ota/providers", { params }).then((r) => r.data),
+  createOTAProvider: (payload) =>
+    adminApi.post("/admin/ota/providers", payload).then((r) => r.data.data),
+  updateOTAProvider: (id, payload) =>
+    adminApi.patch(`/admin/ota/providers/${id}`, payload).then((r) => r.data.data),
+  listOTAConnections: (params) =>
+    adminApi.get("/admin/ota/connections", { params }).then((r) => r.data),
+  reviewOTAConnection: (id, payload) =>
+    adminApi.patch(`/admin/ota/connections/${id}`, payload).then((r) => r.data.data),
+  inventoryOverview: (params) =>
++    adminApi.get("/admin/inventory/overview", { params }).then((r) => r.data),
+
 };

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import env from '../config/env.js';
-import { ROLES, USER_STATUS, PERMISSIONS } from '../constants/index.js';
+import { ROLES, USER_STATUS, PERMISSIONS, VENDOR_STAFF_PERMISSIONS } from '../constants/index.js';
 
 const addressSchema = new mongoose.Schema({
   label: { type: String, trim: true, maxlength: 40 },
@@ -26,6 +26,9 @@ const userSchema = new mongoose.Schema({
     resourceType: String,
   },
   role: { type: String, enum: Object.values(ROLES), default: ROLES.CUSTOMER, index: true },
+  vendorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', index: true },
+  vendorPermissions: { type: [{ type: String, enum: VENDOR_STAFF_PERMISSIONS }], default: [] },
+  assignedHotels: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Hotel' }], default: [] },
   emailVerified: { type: Boolean, default: false },
   mobileVerified: { type: Boolean, default: false },
   status: { type: String, enum: Object.values(USER_STATUS), default: USER_STATUS.ACTIVE, index: true },
@@ -47,6 +50,7 @@ const userSchema = new mongoose.Schema({
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ mobile: 1 }, { unique: true, partialFilterExpression: { mobile: { $type: 'string' } } });
 userSchema.index({ role: 1, status: 1, createdAt: -1 });
+userSchema.index({ vendorId: 1, role: 1 });
 
 userSchema.pre('save', async function hashPassword() {
   if (!this.isModified('password')) return;

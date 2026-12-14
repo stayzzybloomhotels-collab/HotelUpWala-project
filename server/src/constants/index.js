@@ -1,8 +1,21 @@
 export const ROLES = Object.freeze({
   CUSTOMER: "customer",
   VENDOR: "vendor",
+  VENDOR_STAFF: "vendor_staff",
   ADMIN: "admin",
 });
+
+export const VENDOR_STAFF_PERMISSIONS = Object.freeze([
+  "properties.view",
+  "properties.manage",
+  "bookings.view",
+  "bookings.manage",
+  "inventory.manage",
+  "finance.view",
+  "reviews.manage",
+  "marketing.manage",
+  "support.manage",
+]);
 
 export const USER_STATUS = Object.freeze({
   ACTIVE: "active",

@@ -1,45 +1,95 @@
+
 import {
-  ArrowRight, Building2, CalendarCheck, CalendarDays, CircleDollarSign, DoorOpen, Hotel,
+  ArrowRight,
+  ArrowUpRight,
+  Building2,
+  CalendarCheck,
+  CalendarDays,
+  CircleDollarSign,
+  Clock3,
+  DoorOpen,
+  Hotel,
+  Plus,
+  RefreshCw,
+  Wallet,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
+
 import { vendorService } from '../../services/vendorService.js';
 import { inr } from '../../utils/format.js';
 import {
-  PageHeader, Card, CardBody, Table, Loading, ErrorBox, rowsFrom, useRemote, displayDate,
+  PageHeader,
+  Card,
+  CardBody,
+  Table,
+  Loading,
+  ErrorBox,
+  rowsFrom,
+  useRemote,
+  displayDate,
+  useWithProperty,
 } from '../components/shared.jsx';
 
-const valueOrDash = (value) =>
-  value === undefined || value === null ? '—' : Number(value).toLocaleString('en-IN');
+const valueOrDash = (value) => {
+  if (value === undefined || value === null || value === '') return '—';
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toLocaleString('en-IN') : '—';
+};
+
+const getPropertyStatus = (property) => {
+  if (property.approvalStatus === 'approved' && property.isActive) return 'Active';
+  if (property.approvalStatus === 'pending') return 'Pending approval';
+  if (property.approvalStatus === 'rejected') return 'Rejected';
+  if (property.isActive === false) return 'Inactive';
+  return property.approvalStatus || 'Under review';
+};
 
 export default function DashboardPage() {
+  const [searchParams] = useSearchParams();
+  const scoped = useWithProperty();
+  const propertyId = searchParams.get('propertyId') || '';
   const state = useRemote(async () => {
+    const scope = propertyId ? { hotelId: propertyId } : {};
     const [dash, summary, statement, hotels] = await Promise.all([
-      vendorService.dashboard(),
-      vendorService.financeSummary().catch(() => ({})),
-      vendorService.financeStatement({}).catch(() => ({ entries: [] })),
-      vendorService.listHotels({ page: 1, limit: 50 }).catch(() => ({ data: [] })),
+      vendorService.dashboard(scope),
+      vendorService.financeSummary(scope).catch(() => ({})),
+      vendorService.financeStatement(scope).catch(() => ({ entries: [] })),
+      vendorService.listHotels({ page: 1, limit: 50, ...scope }).catch(() => ({ data: [] })),
     ]);
+
     return { dash, summary, statement, hotels };
-  }, []);
+  }, [propertyId]);
 
   if (state.loading) {
     return (
       <>
         <PageHeader
-          title="Welcome to your workspace"
-          description="A clear picture of how your hospitality business is doing."
+          eyebrow="PARTNER WORKSPACE"
+          title="Business overview"
+          description="Your property performance and daily operations in one place."
         />
-        <Loading />
+        <Loading message="Loading your business overview..." />
       </>
     );
   }
+
   if (state.error) {
     return (
       <>
-        <PageHeader title="Welcome to your workspace" description="Your business, at a glance." />
+        <PageHeader
+          eyebrow="PARTNER WORKSPACE"
+          title="Business overview"
+          description="Your property performance and daily operations in one place."
+        />
         <ErrorBox message={state.error} onRetry={state.reload} />
       </>
     );
@@ -48,28 +98,38 @@ export default function DashboardPage() {
   const data = state.data?.dash || {};
   const summary = state.data?.summary || {};
   const hotelList = rowsFrom(state.data?.hotels);
-  const activeProperties = hotelList.filter((h) => h.approvalStatus === 'approved' && h.isActive).length;
-  const pendingProperties = hotelList.filter((h) => h.approvalStatus === 'pending').length;
+  const bookings = rowsFrom(data.recentBookings);
+
+  const activeProperties = hotelList.filter(
+    (hotel) => hotel.approvalStatus === 'approved' && hotel.isActive,
+  ).length;
+
+  const pendingProperties = hotelList.filter(
+    (hotel) => hotel.approvalStatus === 'pending',
+  ).length;
 
   const monthly = data.monthlyRevenue || {};
-  const bookings = rowsFrom(data.recentBookings);
-  const entries = (state.data?.statement?.entries || []).slice(-10).map((e) => ({
-    date: displayDate(e.date),
-    gross: Number(e.gross || 0),
-    net: Number(e.pendingChange || e.availableChange || 0),
-  }));
 
-  const columns = [
+  const entries = (state.data?.statement?.entries || [])
+    .slice(-10)
+    .map((entry) => ({
+      date: displayDate(entry.date),
+      gross: Number(entry.gross || 0),
+      net: Number(entry.pendingChange || entry.availableChange || 0),
+    }));
+
+  const bookingColumns = [
     {
       key: 'bookingNumber',
-      label: 'Booking',
+      label: 'Booking ID',
       render: (row) => (
-        <>
-          <b className="v-table-primary">{row.bookingNumber || row.id || 'Booking'}</b>
-          <span className="v-table-sub">
-            {row.guest?.primary?.name || (row.guest?.masked ? 'Guest hidden until paid' : 'Guest')}
+        <div className="partner-booking-id">
+          <b>{row.bookingNumber || row.id || 'Booking'}</b>
+          <span>
+            {row.guest?.primary?.name ||
+              (row.guest?.masked ? 'Guest hidden until paid' : 'Guest')}
           </span>
-        </>
+        </div>
       ),
     },
     {
@@ -93,143 +153,396 @@ export default function DashboardPage() {
     },
   ];
 
-  return (
-    <>
-      <PageHeader
-        eyebrow="Your business at a glance"
-        title="Good day, partner."
-        description="Here’s what’s happening across your properties today."
-        actions={
-          <Link className="v-btn" to="/vendor/properties/new">
-            <Building2 size={15} /> Add a property
-          </Link>
-        }
-      />
+  const today = new Date().toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 
-      <div className="v-stat-grid">
-        <Stat
-          icon={Hotel}
-          label="Properties"
-          value={valueOrDash(data.totalProperties)}
-          note={`${activeProperties} active · ${pendingProperties} pending`}
-        />
-        <Stat
-          icon={CalendarCheck}
-          label="Bookings to date"
-          value={valueOrDash(data.totalBookings)}
-          note="Paid and confirmed stays"
-        />
-        <Stat
-          icon={CalendarDays}
-          label="Awaiting response"
-          value={valueOrDash(data.pendingBookings)}
-          note="Bookings needing your attention"
-        />
-        <Stat
-          icon={CircleDollarSign}
-          label="Net earnings this month"
-          value={monthly.netEarnings === undefined ? '—' : inr(monthly.netEarnings)}
-          note={`Available: ${inr(summary.availableBalance || 0)}`}
-        />
+  return (
+    <div className="partner-dashboard">
+      <div className="partner-dashboard-heading">
+        <div>
+          <span className="partner-section-label">PARTNER WORKSPACE</span>
+          <h1>Business overview</h1>
+          <p>Track your properties, reservations and earnings from one place.</p>
+          <div className="partner-today">
+            <CalendarDays size={14} />
+            {today}
+          </div>
+        </div>
+
+        <div className="partner-heading-actions">
+          <button
+            type="button"
+            className="partner-refresh-btn"
+            onClick={state.reload}
+            title="Refresh dashboard"
+          >
+            <RefreshCw size={15} />
+            Refresh
+          </button>
+          <Link to="/vendor/properties/new" className="partner-primary-btn">
+            <Plus size={17} />
+            Add property
+          </Link>
+        </div>
       </div>
 
-      {entries.length > 0 && (
-        <Card title="Recent ledger activity & earnings" style={{ marginBottom: 16 }}>
-          <CardBody>
-            <div style={{ width: '100%', height: 220 }}>
-              <ResponsiveContainer>
-                <BarChart data={entries}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eef1f5" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v) => inr(v)} />
-                  <Bar dataKey="gross" name="Gross booking" fill="#102A43" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="net" name="Net change" fill="#FF8A34" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardBody>
-        </Card>
-      )}
+      <section className="partner-welcome-banner">
+        <div className="partner-welcome-copy">
+          <span>HOTELUPWALA PARTNER</span>
+          <h2>Welcome to your business dashboard</h2>
+          <p>
+            Stay on top of reservations, property activity and your business
+            earnings.
+          </p>
+          <Link to={scoped("/vendor/properties")} className="partner-banner-link">
+            Manage your properties <ArrowRight size={15} />
+          </Link>
+        </div>
+        <div className="partner-banner-art" aria-hidden="true">
+          <div className="partner-banner-building">
+            <Hotel size={62} strokeWidth={1.15} />
+          </div>
+          <span className="partner-banner-spark partner-spark-one" />
+          <span className="partner-banner-spark partner-spark-two" />
+        </div>
+      </section>
 
-      <div className="v-grid-two">
+      <div className="partner-section-heading">
+        <div>
+          <h2>Business performance</h2>
+          <p>A snapshot of your business activity.</p>
+        </div>
+        <Link to={scoped("/vendor/analytics")} className="partner-text-link">
+          View analytics <ArrowRight size={14} />
+        </Link>
+      </div>
+
+      <section className="partner-metric-grid">
+        <MetricCard
+          icon={Building2}
+          label="Total properties"
+          value={valueOrDash(data.totalProperties)}
+          note={`${activeProperties} active · ${pendingProperties} pending`}
+          tone="blue"
+          to="/vendor/properties"
+        />
+        <MetricCard
+          icon={CalendarCheck}
+          label="Total bookings"
+          value={valueOrDash(data.totalBookings)}
+          note="Bookings received to date"
+          tone="purple"
+          to="/vendor/bookings"
+        />
+        <MetricCard
+          icon={Clock3}
+          label="Pending bookings"
+          value={valueOrDash(data.pendingBookings)}
+          note="Bookings needing attention"
+          tone="orange"
+          to="/vendor/bookings?status=pending"
+        />
+        <MetricCard
+          icon={CircleDollarSign}
+          label="Net earnings this month"
+          value={
+            monthly.netEarnings === undefined
+              ? '—'
+              : inr(monthly.netEarnings)
+          }
+          note={`Available balance: ${inr(summary.availableBalance || 0)}`}
+          tone="green"
+          to="/vendor/earnings"
+        />
+      </section>
+
+      <div className="partner-dashboard-main-grid">
         <Card
-          title="Recent bookings"
+          title="Revenue activity"
           action={
-            <Link to="/vendor/bookings" className="v-link">
-              All bookings <ArrowRight size={13} style={{ verticalAlign: 'middle' }} />
+            <Link to={scoped("/vendor/earnings")} className="partner-text-link">
+              Finance details <ArrowRight size={14} />
             </Link>
           }
+          className="partner-dashboard-card"
         >
-          <Table
-            columns={columns}
-            rows={bookings}
-            empty={{
-              icon: CalendarDays,
-              title: 'No bookings yet',
-              description: 'When guests book a stay, you’ll see reservations here.',
-            }}
-          />
+          <CardBody>
+            {entries.length > 0 ? (
+              <div className="partner-chart-wrap">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={entries}
+                    margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      stroke="#edf1f5"
+                      strokeDasharray="4 4"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="date"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: '#8290a2', fontSize: 10 }}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: '#8290a2', fontSize: 10 }}
+                      tickFormatter={(value) =>
+                        value >= 1000 ? `₹${Math.round(value / 1000)}k` : `₹${value}`
+                      }
+                      width={48}
+                    />
+                    <Tooltip
+                      formatter={(value) => inr(value)}
+                      contentStyle={{
+                        border: '1px solid #e8edf3',
+                        borderRadius: 10,
+                        fontSize: 12,
+                      }}
+                    />
+                    <Bar
+                      dataKey="gross"
+                      name="Gross booking"
+                      fill="#244d70"
+                      radius={[5, 5, 0, 0]}
+                      maxBarSize={30}
+                    />
+                    <Bar
+                      dataKey="net"
+                      name="Net change"
+                      fill="#f28a4b"
+                      radius={[5, 5, 0, 0]}
+                      maxBarSize={30}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="partner-chart-empty">
+                <div><CircleDollarSign size={25} /></div>
+                <b>Revenue activity will appear here</b>
+                <span>Once financial entries are available, you can track them here.</span>
+              </div>
+            )}
+          </CardBody>
         </Card>
-        <div style={{ display: 'grid', alignContent: 'start', gap: 16 }}>
-          <Card title="Today at your properties">
-            <CardBody>
-              <QuickNumber icon={DoorOpen} label="Check-ins" value={valueOrDash(data.todaysCheckIns)} />
-              <QuickNumber icon={CalendarDays} label="Check-outs" value={valueOrDash(data.todaysCheckOuts)} />
-              <QuickNumber
-                icon={Building2}
+
+        <Card title="Today's operations" className="partner-dashboard-card">
+          <CardBody>
+            <div className="partner-operations-list">
+              <OperationRow
+                icon={DoorOpen}
+                label="Today's check-ins"
+                value={valueOrDash(data.todaysCheckIns)}
+                tone="blue"
+              />
+              <OperationRow
+                icon={CalendarDays}
+                label="Today's check-outs"
+                value={valueOrDash(data.todaysCheckOuts)}
+                tone="orange"
+              />
+              <OperationRow
+                icon={Hotel}
                 label="Rooms available"
                 value={
                   data.availableRoomsToday === undefined
                     ? '—'
-                    : `${valueOrDash(data.availableRoomsToday)}${data.totalRoomsToday === undefined ? '' : ` / ${valueOrDash(data.totalRoomsToday)}`}`
+                    : `${valueOrDash(data.availableRoomsToday)}${
+                        data.totalRoomsToday === undefined
+                          ? ''
+                          : ` / ${valueOrDash(data.totalRoomsToday)}`
+                      }`
                 }
+                tone="green"
               />
+            </div>
+            <Link to={scoped("/vendor/bookings")} className="partner-operations-link">
+              Open reservations <ArrowRight size={14} />
+            </Link>
+            <Link to={scoped("/vendor/check-in")} className="partner-operations-link">
+              Open front desk <ArrowRight size={14} />
+            </Link>
+          </CardBody>
+        </Card>
+      </div>
+
+      <div className="partner-dashboard-lower-grid">
+        <Card
+          title="Recent reservations"
+          action={
+            <Link to={scoped("/vendor/bookings")} className="partner-text-link">
+              View all <ArrowRight size={14} />
+            </Link>
+          }
+          className="partner-dashboard-card"
+        >
+          <Table
+            columns={bookingColumns}
+            rows={bookings.slice(0, 6)}
+            empty={{
+              icon: CalendarDays,
+              title: 'No reservations yet',
+              description: 'New guest reservations will appear here.',
+            }}
+          />
+        </Card>
+
+        <div className="partner-dashboard-side">
+          <Card title="Earnings & settlements" className="partner-dashboard-card">
+            <CardBody>
+              <span className="partner-balance-label">AVAILABLE BALANCE</span>
+              <div className="partner-balance-value">
+                {summary.availableBalance === undefined
+                  ? '—'
+                  : inr(summary.availableBalance)}
+              </div>
+              <div className="partner-balance-divider" />
+              <div className="partner-balance-row">
+                <span>Pending settlement</span>
+                <b>{inr(summary.pendingSettlement || 0)}</b>
+              </div>
+              <div className="partner-balance-row">
+                <span>Total net earnings</span>
+                <b>{inr(summary.totalNetEarnings || 0)}</b>
+              </div>
+              <Link to={scoped("/vendor/earnings")} className="partner-full-link">
+                View earnings <ArrowRight size={14} />
+              </Link>
             </CardBody>
           </Card>
-          <Card title="Earnings & payouts">
+
+          <Card title="Your properties" className="partner-dashboard-card">
             <CardBody>
-              <div className="v-stat-value" style={{ marginTop: 0 }}>
-                {summary.availableBalance === undefined ? '—' : inr(summary.availableBalance)}
-              </div>
-              <p style={{ margin: '6px 0 15px', color: '#8995a4', fontSize: 10.5 }}>
-                Pending settlement: {inr(summary.pendingSettlement || 0)} · Total net:{' '}
-                {inr(summary.totalNetEarnings || 0)}
-              </p>
-              <Link to="/vendor/earnings" className="v-link">
-                View finance details <ArrowRight size={13} style={{ verticalAlign: 'middle' }} />
+              {hotelList.length > 0 ? (
+                <div className="partner-property-list">
+                  {hotelList.slice(0, 4).map((property, index) => (
+                    <div
+                      className="partner-property-row"
+                      key={property.id || property._id || index}
+                    >
+                      <div className="partner-property-icon">
+                        <Building2 size={17} />
+                      </div>
+                      <div className="partner-property-info">
+                        <b>
+                          {property.hotelName ||
+                            property.name ||
+                            property.businessName ||
+                            'Property'}
+                        </b>
+                        <span>{getPropertyStatus(property)}</span>
+                      </div>
+                      <span
+                        className={`partner-property-dot ${
+                          property.approvalStatus === 'approved' && property.isActive
+                            ? 'is-active'
+                            : ''
+                        }`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="partner-property-empty">
+                  <Building2 size={22} />
+                  <b>No properties added</b>
+                  <span>Add your first property to get started.</span>
+                </div>
+              )}
+              <Link to={scoped("/vendor/properties")} className="partner-full-link">
+                Manage properties <ArrowRight size={14} />
               </Link>
             </CardBody>
           </Card>
         </div>
       </div>
-    </>
+
+      <section className="partner-quick-actions">
+        <div className="partner-section-heading">
+          <div>
+            <h2>Quick actions</h2>
+            <p>Jump directly to frequently used tools.</p>
+          </div>
+        </div>
+        <div className="partner-action-grid">
+          <QuickAction
+            icon={Plus}
+            title="Add property"
+            description="Register a new hotel"
+            to="/vendor/properties/new"
+          />
+          <QuickAction
+            icon={CalendarDays}
+            title="Manage inventory"
+            description="Update room availability"
+            to="/vendor/inventory"
+          />
+          <QuickAction
+            icon={CalendarCheck}
+            title="View bookings"
+            description="Manage guest reservations"
+            to="/vendor/bookings"
+          />
+          <QuickAction
+            icon={Wallet}
+            title="View earnings"
+            description="Track payments and settlements"
+            to="/vendor/earnings"
+          />
+        </div>
+      </section>
+    </div>
   );
 }
 
-function Stat({ icon: Icon, label, value, note }) {
+function MetricCard({ icon: Icon, label, value, note, tone, to }) {
+  const scoped = useWithProperty();
   return (
-    <div className="v-stat">
-      <div className="v-stat-top">
-        {label}
-        <span className="v-stat-icon">
-          <Icon size={16} />
+    <Link to={scoped(to)} className="partner-metric-card">
+      <div className="partner-metric-top">
+        <span>{label}</span>
+        <span className={`partner-metric-icon ${tone}`}>
+          <Icon size={19} />
         </span>
       </div>
-      <div className="v-stat-value">{value}</div>
-      <div className="v-stat-note">{note}</div>
+      <strong>{value}</strong>
+      <div className="partner-metric-bottom">
+        <span>{note}</span>
+        <ArrowUpRight size={15} />
+      </div>
+    </Link>
+  );
+}
+
+function OperationRow({ icon: Icon, label, value, tone }) {
+  return (
+    <div className="partner-operation-row">
+      <span className={`partner-operation-icon ${tone}`}>
+        <Icon size={17} />
+      </span>
+      <span>{label}</span>
+      <b>{value}</b>
     </div>
   );
 }
 
-function QuickNumber({ icon: Icon, label, value }) {
+function QuickAction({ icon: Icon, title, description, to }) {
+  const scoped = useWithProperty();
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0' }}>
-      <span className="v-stat-icon">
-        <Icon size={15} />
-      </span>
-      <span style={{ flex: 1, color: '#637286', fontSize: 11 }}>{label}</span>
-      <b style={{ color: '#20344b', fontSize: 13 }}>{value}</b>
-    </div>
+    <Link to={scoped(to)} className="partner-quick-action">
+      <span><Icon size={19} /></span>
+      <div>
+        <b>{title}</b>
+        <small>{description}</small>
+      </div>
+      <ArrowRight size={15} />
+    </Link>
   );
 }

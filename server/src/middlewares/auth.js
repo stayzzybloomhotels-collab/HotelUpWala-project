@@ -3,7 +3,7 @@ import { verifyAccessToken, sessionActive } from '../modules/auth/services/token
 import ApiError from '../utils/ApiError.js';
 import { ROLES, USER_STATUS, VENDOR_STATUS } from '../constants/index.js';
 
-const USER_FIELDS = 'name email mobile role status statusReason tokenVersion permissions isSuperAdmin emailVerified mobileVerified profileImage';
+const USER_FIELDS = 'name email mobile role status statusReason tokenVersion permissions isSuperAdmin emailVerified mobileVerified profileImage vendorId vendorPermissions assignedHotels';
 
 async function resolve(req) {
   const h = req.get('authorization') || '';
@@ -43,7 +43,9 @@ export const loadVendor = async (req, _res, next) => {
     if (!req.user.emailVerified && !req.user.mobileVerified) {
       throw ApiError.forbidden('Please verify your email or mobile before accessing the vendor portal.', 'UNVERIFIED_ACCOUNT');
     }
-    const vendor = await Vendor.findOne({ userId: req.user._id });
+    const vendor = req.user.role === ROLES.VENDOR_STAFF
+      ? await Vendor.findById(req.user.vendorId)
+      : await Vendor.findOne({ userId: req.user._id });
     if (!vendor) throw ApiError.forbidden('No vendor profile for this account', 'NO_VENDOR_PROFILE');
     req.vendor = vendor; next();
   } catch (e) { next(e); }
@@ -51,6 +53,24 @@ export const loadVendor = async (req, _res, next) => {
 export const requireApprovedVendor = (req, _res, next) => (req.vendor?.approvalStatus === VENDOR_STATUS.APPROVED
   ? next() : next(ApiError.forbidden(`Your vendor account is ${req.vendor?.approvalStatus}. Only approved vendors can use this feature.`, 'VENDOR_NOT_APPROVED')));
 
-export const vendorGuard = [authenticate, authorize(ROLES.VENDOR), loadVendor];
+export const requireVendorPermission = (...perms) => (req, _res, next) => {
+  if (req.user.role === ROLES.VENDOR) return next();
+  if (req.user.role === ROLES.VENDOR_STAFF && perms.every((p) => req.user.vendorPermissions?.includes(p))) return next();
+  return next(ApiError.forbidden(`Missing vendor permission: ${perms.join(', ')}`, 'VENDOR_PERMISSION_DENIED'));
+};
+
+export const requireVendorOwner = (req, _res, next) => (
+  req.user.role === ROLES.VENDOR
+    ? next()
+    : next(ApiError.forbidden('Only the vendor owner can manage staff', 'VENDOR_OWNER_REQUIRED'))
+);
+
+export const vendorOwnsHotel = (req, hotelId) => {
+  if (!hotelId) return true;
+  if (req.user.role === ROLES.VENDOR) return true;
+  return req.user.assignedHotels?.some((id) => String(id) === String(hotelId));
+};
+
+export const vendorGuard = [authenticate, authorize(ROLES.VENDOR, ROLES.VENDOR_STAFF), loadVendor];
 export const approvedVendorGuard = [...vendorGuard, requireApprovedVendor];
 export const adminGuard = (...perms) => [authenticate, authorize(ROLES.ADMIN), ...(perms.length ? [requirePermission(...perms)] : [])];

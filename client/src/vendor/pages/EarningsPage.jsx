@@ -1,16 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowDownToLine, CircleDollarSign, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { vendorService } from '../../services/vendorService.js';
 import { extractError } from '../../utils/format.js';
-import { Card, CardBody, Empty, ErrorBox, Field, Loading, PageHeader, Status, Table, displayDate, money, recordId, rowsFrom, useRemote } from '../components/shared.jsx';
+import { Card, CardBody, ErrorBox, Field, Loading, PageHeader, Status, Table, displayDate, money, recordId, rowsFrom, useRemote } from '../components/shared.jsx';
 
 const pageSize = 12;
 
 export default function EarningsPage() {
+  const [searchParams] = useSearchParams();
+  const propertyId = searchParams.get('propertyId') || '';
   const [page, setPage] = useState(1);
-  const summaryState = useRemote(() => vendorService.financeSummary(), []);
-  const transactionState = useRemote(() => vendorService.financeTransactions({ page, limit: pageSize }), [page]);
+  useEffect(() => setPage(1), [propertyId]);
+  const scope = propertyId ? { hotelId: propertyId } : {};
+  const summaryState = useRemote(() => vendorService.financeSummary(scope), [propertyId]);
+  const transactionState = useRemote(() => vendorService.financeTransactions({ page, limit: pageSize, ...scope }), [page, propertyId]);
   const payoutState = useRemote(() => vendorService.listPayouts({ page: 1, limit: 8 }), []);
   const summary = summaryState.data || {};
   const transactions = rowsFrom(transactionState.data);
@@ -44,7 +49,7 @@ export default function EarningsPage() {
   const downloadStatement = async () => {
     setBusy(true);
     try {
-      const response = await vendorService.downloadStatementCsv({});
+      const response = await vendorService.downloadStatementCsv(scope);
       const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8' });
       const url = window.URL.createObjectURL(blob);
       const anchor = document.createElement('a');

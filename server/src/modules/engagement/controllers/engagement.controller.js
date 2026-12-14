@@ -9,6 +9,7 @@ import { notify, notifyAdmins, notifyVendorOwner } from '../../notifications/ser
 import { todayIST, addDays, parseDateOnly } from '../../../utils/dates.js';
 import { randomCode } from '../../../utils/crypto.js';
 import { audit } from '../../audit/services/audit.service.js';
+import { vendorOwnsHotel } from '../../../middlewares/auth.js';
 
 // ------------------------------------------------------------ wishlist (per user, public hotels only)
 export const wishlist = asyncHandler(async (req, res) => {
@@ -54,11 +55,21 @@ export const reviewableBookings = asyncHandler(async (req, res) => {
 });
 export const vendorReviews = asyncHandler(async (req, res) => {
   const { page, limit, hotelId } = req.valid.query;
-  const f = { vendorId: req.vendor._id, status: 'approved', ...(hotelId && { hotelId }) };
+  if (hotelId && !vendorOwnsHotel(req, hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
+  const f = {
+    vendorId: req.vendor._id,
+    status: 'approved',
+    ...(hotelId
+      ? { hotelId }
+      : req.user.role === 'vendor_staff' ? { hotelId: { $in: req.user.assignedHotels || [] } } : {}),
+  };
   const [items, total] = await Promise.all([Review.find(f).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate('hotelId', 'hotelName').populate('customerId', 'name').lean(), Review.countDocuments(f)]);
   paginated(res, items.map((r) => ({ id: r._id, hotel: r.hotelId?.hotelName, rating: r.rating, title: r.title, comment: r.comment, guest: r.customerId?.name?.split(' ')[0], vendorReply: r.vendorReply, createdAt: r.createdAt })), { page, limit, total });
 });
 export const replyReview = asyncHandler(async (req, res) => {
+  const existing = await Review.findOne({ _id: req.valid.params.id, vendorId: req.vendor._id, status: 'approved' }).select('hotelId').lean();
+  if (!existing) throw ApiError.notFound('Review not found');
+  if (!vendorOwnsHotel(req, existing.hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
   const r = await Review.findOneAndUpdate({ _id: req.valid.params.id, vendorId: req.vendor._id, status: 'approved' }, { $set: { vendorReply: { text: req.valid.body.text, repliedAt: new Date() } } }, { returnDocument: 'after' });
   if (!r) throw ApiError.notFound('Review not found');
   ok(res, { id: r._id, vendorReply: r.vendorReply });
@@ -80,9 +91,8 @@ export const adminReviews = asyncHandler(async (req, res) => {
 // ------------------------------------------------------------ notifications (own only)
 export const notifications = asyncHandler(async (req, res) => {
   const { page, limit, unread, hotelId, from, to } = req.valid.query;
-  if (req.user.role === 'vendor' && hotelId) {
-    const vendor = await Vendor.findOne({ userId: req.user._id }).select('_id').lean();
-    if (!(await Hotel.exists({ _id: hotelId, vendorId: vendor?._id, deletedAt: null }))) {
+  if (['vendor', 'vendor_staff'].includes(req.user.role) && hotelId) {
+    if (!(await Hotel.exists({ _id: hotelId, vendorId: req.vendor._id, deletedAt: null }))) {
       throw ApiError.notFound('Hotel not found', 'HOTEL_NOT_FOUND');
     }
   }
@@ -117,7 +127,9 @@ async function ownedTicket(req, id) {
 export const createTicket = asyncHandler(async (req, res) => {
   const b = req.valid.body;
   if (b.bookingId) {
-    const filter = req.user.role === 'vendor' ? { _id: b.bookingId, vendorId: (await Vendor.findOne({ userId: req.user._id }).select('_id'))?._id } : { _id: b.bookingId, customerId: req.user._id };
+    const filter = ['vendor', 'vendor_staff'].includes(req.user.role)
+      ? { _id: b.bookingId, vendorId: req.vendor._id }
+      : { _id: b.bookingId, customerId: req.user._id };
     if (!(await Booking.exists(filter))) throw ApiError.notFound('Booking not found', 'BOOKING_NOT_FOUND'); // cannot attach someone else's booking
   }
   const t = await SupportTicket.create({ ticketNumber: `TKT-${randomCode(6)}`, userId: req.user._id, userRole: req.user.role, bookingId: b.bookingId, subject: b.subject, category: b.category, priority: b.priority || 'normal', messages: [{ senderId: req.user._id, senderRole: req.user.role, message: b.message }] });

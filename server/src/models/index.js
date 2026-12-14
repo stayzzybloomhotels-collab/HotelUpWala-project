@@ -27,4 +27,6 @@ export { default as Faq } from './Faq.js';
 export { default as ContactMessage } from './ContactMessage.js';
 export { default as AuditLog } from './AuditLog.js';
 export { default as Settings } from './Settings.js';
+export { default as OTAProvider } from './OTAProvider.js';
+export { default as OTAConnection } from './OTAConnection.js';
 export { default as Counter, nextSequence } from './Counter.js';
