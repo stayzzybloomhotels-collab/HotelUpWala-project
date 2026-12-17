@@ -472,6 +472,14 @@ export default function VendorLayout() {
     setSearchParams(next, { replace: true });
   };
 
+  // Keep the current page's menu item in view inside the scrolling sidebar.
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      document.querySelector('.vendor-nav-link.active')?.scrollIntoView?.({ block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.pathname, location.search, openGroups]);
+
   const withProperty = (to) => {
     const target = new URL(to, 'https://hotelupwala.local');
     if (propertyId) target.searchParams.set('propertyId', propertyId);

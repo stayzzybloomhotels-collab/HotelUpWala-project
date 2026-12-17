@@ -198,19 +198,7 @@ function ModuleShell({ info, icon: Icon, children }) {
   return (
     <>
       <PageHeader eyebrow="Partner workspace" title={info.title} description={info.description} actions={<span className="v-stat-icon"><Icon size={18} /></span>} />
-      <div className="v-grid-two">
-        <div>{children}</div>
-        <Card title="Quick actions">
-          <CardBody>
-            <div style={{ display: 'grid', gap: 10 }}>
-              <Link className="v-btn secondary" to="/vendor/properties"><Building2 size={15} /> Properties</Link>
-              <Link className="v-btn secondary" to="/vendor/inventory"><PackageOpen size={15} /> Inventory</Link>
-              <Link className="v-btn secondary" to="/vendor/bookings"><CalendarDays size={15} /> Bookings</Link>
-              <Link className="v-btn secondary" to="/vendor/earnings"><CircleDollarSign size={15} /> Earnings</Link>
-            </div>
-          </CardBody>
-        </Card>
-      </div>
+      {children}
     </>
   );
 }

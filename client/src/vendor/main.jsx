@@ -6,6 +6,7 @@ import { AuthProvider } from '../context/AuthContext.jsx';
 import { SocketAudienceProvider } from '../context/SocketContext.jsx';
 import VendorAppRoutes from './routes/VendorAppRoutes.jsx';
 import '../styles/index.css';
+import './styles/vendor-theme.css'; // keep last so it wins over every older stylesheet
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
