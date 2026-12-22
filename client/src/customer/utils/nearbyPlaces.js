@@ -1,4 +1,4 @@
-const CACHE_PREFIX = 'hotelupwala-nearby-v2';
+const CACHE_PREFIX = 'hotelupwala-nearby-v3';
 
 export const NEARBY_CATEGORIES = [
   { id: 'all', label: 'All places' },
@@ -43,6 +43,18 @@ export function categoryForTags(tags = {}) {
   return 'attractions';
 }
 
+// OpenStreetMap ke `image` ya `wikimedia_commons` tag se photo ka link (agar ho)
+export function imageForTags(tags = {}) {
+  const direct = String(tags.image || '').trim();
+  if (/^https:\/\/\S+\.(jpe?g|png|webp)(\?\S*)?$/i.test(direct)) return direct;
+  const file = [tags.wikimedia_commons, direct]
+    .map((value) => String(value || '').trim())
+    .find((value) => /^File:.+\.(jpe?g|png|webp)$/i.test(value));
+  return file
+    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.slice(5))}?width=480`
+    : '';
+}
+
 export function formatDistance(distanceKm) {
   if (distanceKm < 1) return `${Math.round(distanceKm * 1000)} m`;
   return `${distanceKm.toFixed(distanceKm < 10 ? 1 : 0)} km`;
@@ -76,6 +88,7 @@ export function normalizeNearbyElements(elements = [], latitude, longitude) {
         longitude: placeLongitude,
         distance,
         address: tags['addr:full'] || tags['addr:street'] || tags['addr:city'] || '',
+        image: imageForTags(tags),
       };
     })
     .filter(Boolean)

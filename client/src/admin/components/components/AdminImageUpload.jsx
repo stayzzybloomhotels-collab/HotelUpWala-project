@@ -55,17 +55,17 @@ export default function AdminImageUpload({ image, onUpload, onRemove, onChanged,
   }
 
   return (
-    <div className="admin-image-control">
-      {image?.url ? <img className="admin-image-preview" src={image.url} alt={alt} loading="lazy" /> : <span className="admin-image-empty">No image</span>}
-      <div className="admin-image-actions">
-        <input ref={inputRef} className="admin-image-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} disabled={busy} />
-        <button type="button" className="admin-row-action" disabled={busy} onClick={() => inputRef.current?.click()}>
+    <div className="min-w-[170px] flex items-center gap-2" data-tw-admin-image-control="" >
+      {image?.url ? <img className="w-13 h-[38px] flex-[0_0_52px] object-cover border border-admin-border rounded-[5px] bg-admin-surface" src={image.url} alt={alt} loading="lazy" /> : <span className="w-13 flex-[0_0_52px] text-admin-muted text-xs">No image</span>}
+      <div className="flex items-center gap-[5px] flex-wrap">
+        <input ref={inputRef} className="hidden" type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} disabled={busy}  data-tw-admin-image-input="" />
+        <button type="button" className="min-h-7 py-0 px-[9px] border border-admin-border rounded-[5px] text-admin-text bg-admin-white text-xs font-medium cursor-pointer hover:border-admin-border-strong hover:bg-admin-surface [&.danger]:text-admin-danger" disabled={busy} onClick={() => inputRef.current?.click()}>
           <ImagePlus size={13} /> {busy ? 'Uploading…' : image?.url ? 'Replace image' : 'Upload image'}
         </button>
-        {image?.url && <button type="button" className="admin-row-action danger" disabled={busy} onClick={remove}><Trash2 size={12} /> Remove</button>}
+        {image?.url && <button type="button" className="min-h-7 py-0 px-[9px] border border-admin-border rounded-[5px] text-admin-text bg-admin-white text-xs font-medium cursor-pointer hover:border-admin-border-strong hover:bg-admin-surface [&.danger]:text-admin-danger danger" disabled={busy} onClick={remove}><Trash2 size={12} /> Remove</button>}
       </div>
-      {busy && <progress className="admin-image-progress" max="100" value={progress ?? 0} aria-label="Image upload progress" />}
-      {busy && <small className="admin-image-progress-label">{progress === null ? 'Uploading…' : `${progress}% uploaded`}</small>}
+      {busy && <progress className="w-[min(220px,_100%)] h-[5px] accent-admin-ink" max="100" value={progress ?? 0} aria-label="Image upload progress" />}
+      {busy && <small className="text-admin-muted text-xs">{progress === null ? 'Uploading…' : `${progress}% uploaded`}</small>}
     </div>
   );
 }

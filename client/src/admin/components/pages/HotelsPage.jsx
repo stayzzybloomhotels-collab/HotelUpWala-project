@@ -4,8 +4,8 @@ import { reason, statusFilter } from "../utils/adminManagement.js";
 import toast from "react-hot-toast";
 
 const hotelImagePreview = (row) => row.images?.[0]?.url
-  ? <img className="admin-image-thumbnail" src={row.images[0].url} alt={`${row.hotelName} preview`} loading="lazy" />
-  : <span className="admin-muted">No image</span>;
+  ? <img className="w-14 h-[38px] block object-cover rounded bg-admin-surface" src={row.images[0].url} alt={`${row.hotelName} preview`} loading="lazy" />
+  : <span className="text-admin-muted">No image</span>;
 
 export function HotelsPage() {
   const actions = [

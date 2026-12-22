@@ -1,4 +1,3 @@
-import 'leaflet/dist/leaflet.css';
 import { MapPin, Navigation, BriefcaseBusiness, Landmark, ShoppingBag, Bus, HeartPulse, GraduationCap, PartyPopper } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -19,27 +18,39 @@ const categoryIcons = {
   education: GraduationCap,
 };
 
+const PAGE_SIZE = 10;
+
+// Photo na ho to us jagah ke area ki OpenStreetMap tile
+function areaTileUrl(latitude, longitude, zoom = 16) {
+  const size = 2 ** zoom;
+  const radians = latitude * (Math.PI / 180);
+  const x = Math.floor(((longitude + 180) / 360) * size);
+  const y = Math.floor(((1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2) * size);
+  return `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
+}
+
+function PlaceImage({ place, Icon, className }) {
+  const [failed, setFailed] = useState(0);
+  const sources = [place.image, areaTileUrl(place.latitude, place.longitude)].filter(Boolean);
+  const src = sources[failed];
+  return (
+    <div className={`${className} relative grid h-[130px] w-full place-items-center overflow-hidden`}>
+      {src
+        ? <img key={src} className="absolute inset-0 h-full w-full object-cover" referrerPolicy="strict-origin-when-cross-origin" src={src} alt="" loading="lazy" onError={() => setFailed((count) => count + 1)} />
+        : <Icon size={36} />}
+      {src && src !== place.image && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Area map</span>}
+    </div>
+  );
+}
+
 export default function NearbyPlaces({ latitude, longitude, hotelName }) {
-  const mapElement = useRef(null);
-  const mapInstance = useRef(null);
+  const listRef = useRef(null);
   const [places, setPlaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [category, setCategory] = useState('all');
-  const [expanded, setExpanded] = useState(false);
-  const [leaflet, setLeaflet] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    import('leaflet')
-      .then((module) => {
-        if (active) setLeaflet(module.default);
-      })
-      .catch(() => {
-        if (active) setLeaflet(null);
-      });
-    return () => { active = false; };
-  }, []);
+  const [count, setCount] = useState(PAGE_SIZE);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (typeof latitude !== 'number' || typeof longitude !== 'number') {
@@ -52,7 +63,7 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
     setError('');
     setPlaces([]);
     setCategory('all');
-    setExpanded(false);
+    setCount(PAGE_SIZE);
     const cached = readNearbyCache(latitude, longitude);
     if (cached) {
       setPlaces(cached);
@@ -67,7 +78,9 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
       .catch((requestError) => {
         if (requestError.name !== 'AbortError') setError('Nearby places could not be loaded right now.');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, [latitude, longitude]);
 
@@ -75,134 +88,98 @@ export default function NearbyPlaces({ latitude, longitude, hotelName }) {
     () => category === 'all' ? places : places.filter((place) => place.category === category),
     [category, places]
   );
-  const visible = expanded ? filtered : filtered.slice(0, 6);
+  const visible = filtered.slice(0, count);
   const availableCategories = NEARBY_CATEGORIES.filter((item) =>
     item.id === 'all' || places.some((place) => place.category === item.id)
   );
 
+  const selectCategory = (id) => {
+    setCategory(id);
+    setCount(PAGE_SIZE);
+    if (listRef.current) listRef.current.scrollLeft = 0;
+  };
+
+  const handleListScroll = (event) => {
+    const list = event.currentTarget;
+    const nearBottom = list.scrollWidth - list.scrollLeft - list.clientWidth < 300;
+    if (nearBottom && count < filtered.length) {
+      setCount(Math.min(count + PAGE_SIZE, filtered.length));
+    }
+  };
+
+  // Row apne aap aage badhti hai; hover, touch ya keyboard focus par rukti hai
   useEffect(() => {
-    if (!leaflet || !mapElement.current || typeof latitude !== 'number' || typeof longitude !== 'number') return undefined;
-    if (!mapInstance.current) {
-      mapInstance.current = leaflet.map(mapElement.current, { scrollWheelZoom: false });
-      leaflet.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-      }).addTo(mapInstance.current);
-    }
-    const map = mapInstance.current;
-    map.setView([latitude, longitude], 13);
-    map.eachLayer((layer) => {
-      if (layer instanceof leaflet.Marker) map.removeLayer(layer);
-    });
-    const hotelIcon = leaflet.divIcon({
-      className: 'hotel-map-marker-wrap',
-      html: '<span class="hotel-map-marker">H</span>',
-      iconSize: [34, 34],
-      iconAnchor: [17, 34],
-    });
-    leaflet.marker([latitude, longitude], { icon: hotelIcon })
-      .addTo(map)
-      .bindPopup(`<strong>${hotelName}</strong>`);
-
-    filtered.slice(0, 30).forEach((place) => {
-      const placeIcon = leaflet.divIcon({
-        className: 'place-map-marker-wrap',
-        html: `<span class="place-map-marker place-${place.category}"></span>`,
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
-      });
-      const popup = document.createElement('div');
-      const name = document.createElement('strong');
-      name.textContent = place.name;
-      const distance = document.createElement('div');
-      distance.textContent = `Approx. ${formatDistance(place.distance)} straight-line`;
-      popup.append(name, distance);
-      leaflet.marker([place.latitude, place.longitude], { icon: placeIcon })
-        .addTo(map)
-        .bindPopup(popup);
-    });
-    const timer = window.setTimeout(() => map.invalidateSize(), 100);
-    return () => window.clearTimeout(timer);
-  }, [leaflet, latitude, longitude, hotelName, filtered]);
-
-  useEffect(() => () => {
-    if (mapInstance.current) {
-      mapInstance.current.remove();
-      mapInstance.current = null;
-    }
-  }, []);
+    if (paused || loading || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = window.setInterval(() => {
+      const list = listRef.current;
+      if (!list) return;
+      const atEnd = list.scrollWidth - list.scrollLeft - list.clientWidth < 4;
+      if (atEnd) list.scrollTo({ left: 0, behavior: 'smooth' });
+      else list.scrollBy({ left: 252, behavior: 'smooth' });
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [paused, loading, category]);
 
   return (
-    <section className="detail-section nearby-section mt-0 rounded-[18px] border border-[#e3e8ee] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,.04),0_8px_24px_rgba(16,42,67,.06)] max-[640px]:px-[14px] max-[640px]:py-[18px]" id="nearby">
-      <div className="nearby-heading">
-        <div><span className="eyebrow">Around the neighbourhood</span><h2>Nearby places</h2></div>
-        <span className="nearby-radius"><Navigation size={14} /> Within 10 km</span>
+    <section className="rounded-[18px] border border-[#e3e8ee] bg-white p-6 shadow-[0_8px_24px_rgba(16,42,67,.06)] max-[640px]:px-3.5 max-[640px]:py-[18px]" id="nearby">
+      <div className="mb-[18px] flex flex-wrap items-end justify-between gap-2.5">
+        <div>
+          <span className="block text-[11px] font-bold uppercase tracking-[.12em] text-[#e8821a]">Around the neighbourhood</span>
+          <h2 className="m-0 mt-1 text-[26px] leading-tight text-navy max-[640px]:text-[21px]">Nearby places</h2>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-500"><Navigation size={14} /> Within 10 km</span>
       </div>
-      <div className="nearby-layout">
-        <div className="nearby-content">
-          <div className="nearby-filters" role="group" aria-label="Filter nearby places">
+      <div className="flex flex-col gap-4">
+        <div className="min-w-0">
+          <div className="mb-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filter nearby places">
             {availableCategories.map((item) => (
               <button
                 type="button"
                 key={item.id}
-                className={category === item.id ? 'active' : ''}
-                onClick={() => { setCategory(item.id); setExpanded(false); }}
+                className={`h-10 shrink-0 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium ${category === item.id ? 'border-navy bg-navy text-white' : 'border-[#e3e8ee] bg-white text-navy'}`}
+                aria-pressed={category === item.id}
+                onClick={() => selectCategory(item.id)}
               >
                 {item.label}
               </button>
             ))}
           </div>
-          {loading && <div className="nearby-state min-h-0 rounded-[14px] border-0 bg-[#f6f8fb] px-4 py-[22px] text-[13px] text-slate-500" role="status">Finding places close to this stay…</div>}
-          {!loading && error && <div className="nearby-state nearby-error min-h-0 rounded-[14px] border-0 bg-[#fdf1ef] px-4 py-[22px] text-[13px] text-[#9b4e45]" role="alert">{error}</div>}
+          {loading && <div className="rounded-[14px] bg-[#f6f8fb] px-4 py-[22px] text-[13px] text-slate-500" role="status">Finding places close to this stay…</div>}
+          {!loading && error && <div className="rounded-[14px] bg-[#fdf1ef] px-4 py-[22px] text-[13px] text-[#9b4e45]" role="alert">{error}</div>}
           {!loading && !error && filtered.length === 0 && (
-            <div className="nearby-state min-h-0 rounded-[14px] border-0 bg-[#f6f8fb] px-4 py-[22px] text-[13px] text-slate-500">No {category === 'all' ? 'nearby places' : category} found within 10 km.</div>
+            <div className="rounded-[14px] bg-[#f6f8fb] px-4 py-[22px] text-[13px] text-slate-500">No {category === 'all' ? 'nearby places' : category} found within 10 km.</div>
           )}
           {!loading && !error && visible.length > 0 && (
             <>
-              <div className="nearby-list">
+              <div className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]" ref={listRef} onScroll={handleListScroll} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onTouchStart={() => setPaused(true)} onTouchEnd={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)} tabIndex={0} role="region" aria-label="Nearby places list">
                 {visible.map((place) => {
                   const Icon = categoryIcons[place.category] || Landmark;
                   const categoryLabel = NEARBY_CATEGORIES.find((item) => item.id === place.category)?.label;
                   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`;
+                  const actionClass = 'grid h-8 w-8 place-items-center rounded-full border border-[#e3e8ee] bg-white text-slate-600 hover:text-navy';
                   return (
-                    <article className="nearby-place-card" key={place.id}>
-                      <span className={`nearby-place-icon place-${place.category}`}><Icon size={18} /></span>
-                      <div>
-                        <h3>{place.name}</h3>
-                        {categoryLabel && <span className="nearby-place-category">{categoryLabel}</span>}
-                        {place.address && <p>{place.address}</p>}
-                        <span>Approx. {formatDistance(place.distance)} straight-line</span>
-                      </div>
-                      <div className="nearby-place-actions">
-                        <a href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=16/${place.latitude}/${place.longitude}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${place.name} on map`}><MapPin size={14} /></a>
-                        <a href={directionsUrl} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${place.name}`}><Navigation size={14} /></a>
+                    <article className="flex w-[240px] shrink-0 snap-start flex-col overflow-hidden rounded-[14px] border border-[#e3e8ee] bg-white transition hover:border-[#f0cf84]" key={place.id}>
+                      <PlaceImage place={place} Icon={Icon} className="bg-[#eef2f7] text-slate-500" />
+                      <div className="flex flex-1 flex-col p-3">
+                        <h3 className="m-0 truncate text-[14px] font-medium text-navy" title={place.name}>{place.name}</h3>
+                        {categoryLabel && <span className="block text-[12px] font-bold text-[#8a5a06]">{categoryLabel}</span>}
+                        {place.address && <p className="m-0 truncate text-[11.5px] text-slate-500" title={place.address}>{place.address}</p>}
+                        <span className="block text-[11.5px] text-slate-500">Approx. {formatDistance(place.distance)} straight-line</span>
+                        <div className="mt-auto flex gap-1.5 pt-2.5">
+                          <a className={actionClass} href={`https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=16/${place.latitude}/${place.longitude}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${place.name} on map`}><MapPin size={14} /></a>
+                          <a className={actionClass} href={directionsUrl} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${place.name}`}><Navigation size={14} /></a>
+                        </div>
                       </div>
                     </article>
                   );
                 })}
               </div>
-              {filtered.length > 6 && (
-                <button type="button" className="nearby-show-more" onClick={() => setExpanded((current) => !current)}>
-                  {expanded ? 'Show less' : `Show more (${filtered.length - 6})`}
-                </button>
-              )}
+              <small className="mt-2 block text-[12px] text-slate-500">Showing {visible.length} of {filtered.length}{visible.length < filtered.length ? ' · scroll for more' : ''}</small>
             </>
           )}
         </div>
-        <div className="nearby-map-wrap">
-          <div ref={mapElement} className="nearby-map" aria-label={`Map of ${hotelName} and nearby places`} />
-          {typeof latitude === 'number' && typeof longitude === 'number' && (
-            <a
-              className="nearby-map-link"
-              href={`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=15/${latitude}/${longitude}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <MapPin size={15} /> Open location
-            </a>
-          )}
-        </div>
       </div>
-      <small className="nearby-attribution">Place data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></small>
+      <small className="mt-3 block text-right text-[11.5px] text-slate-500">Place data © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></small>
     </section>
   );
 }

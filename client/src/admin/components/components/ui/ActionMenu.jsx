@@ -42,15 +42,15 @@ export default function ActionMenu({ items, busy = false, label = 'Row actions' 
 
   return (
     <>
-      <button ref={buttonRef} type="button" className={`admin-icon-button admin-kebab${open ? ' active' : ''}`} aria-label={label} aria-haspopup="menu" aria-expanded={open} disabled={busy} onClick={() => setOpen((value) => !value)}>
+      <button ref={buttonRef} type="button" className={`w-[34px] h-[34px] inline-grid place-items-center shrink-0 border border-transparent rounded-md text-admin-muted bg-transparent cursor-pointer transition-colors duration-150 enabled:hover:text-admin-ink enabled:hover:bg-admin-surface [&.active]:text-admin-ink [&.active]:bg-admin-surface disabled:opacity-50 disabled:cursor-not-allowed w-8 h-8${open ? ' active' : ''}`} aria-label={label} aria-haspopup="menu" aria-expanded={open} disabled={busy} onClick={() => setOpen((value) => !value)} data-tw-admin-icon-button="" >
         <MoreHorizontal size={18} />
       </button>
       {open && createPortal(
-        <div ref={menuRef} role="menu" className="admin-menu" style={{ top: position.top, left: position.left, transform: position.up ? 'translateY(-100%)' : undefined }}>
+        <div ref={menuRef} role="menu" className="box-border [&_*]:box-border [&_button]:font-inherit [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-admin-ink [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:rounded fixed z-[300] w-[208px] p-[5px] border border-admin-border rounded-[10px] bg-admin-white shadow-[0_12px_32px_rgb(16_24_40_/_16%),_0_2px_6px_rgb(16_24_40_/_8%)]" style={{ top: position.top, left: position.left, transform: position.up ? 'translateY(-100%)' : undefined }}>
           {items.map((item, index) => (
             <div key={item.label}>
-              {item.divider && index > 0 && <div className="admin-menu-divider" role="separator" />}
-              <button type="button" role="menuitem" className={`admin-menu-item ${item.tone || ''}`} disabled={item.disabled} onClick={() => { setOpen(false); item.onSelect(); }}>
+              {item.divider && index > 0 && <div className="h-px my-[5px] mx-1.5 bg-admin-border-muted" role="separator" />}
+              <button type="button" role="menuitem" className={`w-full flex items-center gap-2 min-h-8 py-0 px-2.5 border-0 rounded-md text-admin-text bg-transparent text-[13px] text-left cursor-pointer enabled:hover:bg-admin-surface enabled:hover:text-admin-ink disabled:text-admin-subtle disabled:cursor-not-allowed [&.danger]:text-admin-danger [&.danger:hover:not(:disabled)]:bg-admin-danger-bg [&.success]:text-admin-success ${item.tone || ''}`} disabled={item.disabled} onClick={() => { setOpen(false); item.onSelect(); }}>
                 {item.label}
               </button>
             </div>

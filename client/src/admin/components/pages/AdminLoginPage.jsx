@@ -65,20 +65,20 @@ export default function AdminLoginPage({ mode = 'login' }) {
   }
 
   return (
-    <main className="admin-login">
-      <div className="admin-login-decoration" />
-      <section className="admin-login-card">
-        <Link to="/" className="admin-login-brand">
-          <BrandMark className="admin-brand-mark" alt="" />
+    <main className="font-admin text-[13px] leading-normal text-admin-text tabular-nums antialiased [&_*]:box-border [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-admin-ink [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:rounded min-h-[100vh] grid place-items-center relative overflow-hidden py-9 px-5 bg-admin-surface [&_.brand-mark-image]:w-[38px] [&_.brand-mark-image]:h-[38px]">
+      <div className="w-[690px] h-[690px] absolute -top-[390px] -right-[190px] border border-admin-brand-glow rounded-full shadow-[0_0_0_85px_#fa873608,_0_0_0_170px_#fa873605] pointer-events-none" />
+      <section className="w-[min(420px,_100%)] relative z-[1] pt-8 px-8.5 pb-6 border border-admin-border rounded-xl bg-admin-white shadow-[0_10px_30px_rgb(16_24_40_/_8%)] [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-1.5 [&_h1]:text-admin-ink [&_h1]:text-2xl [&_h1]:font-[650] [&_h1]:tracking-[-.3px] max-[640px]:pt-6.5 max-[640px]:px-5 max-[640px]:pb-5">
+        <Link to="/" className="flex items-center gap-2.5 mb-6.5 text-admin-ink [&>span:last-child]:flex [&>span:last-child]:flex-col [&>span:last-child]:leading-[1.2] [&_b]:text-[15px] [&_b]:font-bold [&_small]:text-admin-accent [&_small]:text-[11.5px] [&_small]:font-semibold [&_small]:tracking-normal">
+          <BrandMark className="w-8 h-8 flex-[0_0_32px] object-contain" alt="" />
           <span>
             <b>HotelUpWala</b>
             <small>ADMINISTRATION</small>
           </span>
         </Link>
-        <div className="admin-login-icon">
+        <div className="w-10 h-10 grid place-items-center mb-3.5 rounded-[10px] text-admin-ink bg-admin-neutral-bg">
           <ShieldCheck size={24} />
         </div>
-        <span className="admin-eyebrow">SECURE ACCESS</span>
+        <span className="inline-flex items-center mb-[5px] text-admin-accent text-[10.5px] leading-[1.2] font-bold tracking-[.09em] uppercase" data-tw-admin-eyebrow="" >SECURE ACCESS</span>
         <h1>
           {mode === 'forgot'
             ? 'Recover admin access'
@@ -86,14 +86,14 @@ export default function AdminLoginPage({ mode = 'login' }) {
               ? 'Reset admin password'
               : 'Welcome back'}
         </h1>
-        <p className="admin-login-lede">
+        <p className="mt-0 mx-0 mb-5 text-admin-muted text-[13px]">
           {mode === 'forgot'
             ? 'Enter your administrator email to receive password reset instructions.'
             : mode === 'reset'
               ? 'Enter the reset token and choose a strong new password.'
               : 'Sign in with your administrator account to continue.'}
         </p>
-        <form className="admin-form" onSubmit={submit}>
+        <form className="flex flex-col gap-3.5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1.5 [&_label]:text-admin-text [&_label]:text-[13px] [&_label]:font-medium [&_input]:w-full [&_input]:min-h-[38px] [&_input]:py-2 [&_input]:px-[11px] [&_input]:border [&_input]:border-admin-border [&_input]:rounded-md [&_input]:outline-none [&_input]:text-admin-ink [&_input]:bg-admin-white [&_input]:text-[13px] [&_select]:w-full [&_select]:min-h-[38px] [&_select]:py-2 [&_select]:px-[11px] [&_select]:border [&_select]:border-admin-border [&_select]:rounded-md [&_select]:outline-none [&_select]:text-admin-ink [&_select]:bg-admin-white [&_select]:text-[13px] [&_textarea]:w-full [&_textarea]:min-h-[38px] [&_textarea]:py-2 [&_textarea]:px-[11px] [&_textarea]:border [&_textarea]:border-admin-border [&_textarea]:rounded-md [&_textarea]:outline-none [&_textarea]:text-admin-ink [&_textarea]:bg-admin-white [&_textarea]:text-[13px] [&_textarea]:resize-y [&_input:focus]:border-admin-ink [&_input:focus]:shadow-[0_0_0_3px_#142a431f] [&_select:focus]:border-admin-ink [&_select:focus]:shadow-[0_0_0_3px_#142a431f] [&_textarea:focus]:border-admin-ink [&_textarea:focus]:shadow-[0_0_0_3px_#142a431f] [&_input[type=checkbox]]:w-4 [&_input[type=checkbox]]:h-4 [&_input[type=checkbox]]:min-h-4 [&_input[type=checkbox]]:flex-[0_0_16px] [&_input[type=checkbox]]:m-0 [&_input[type=checkbox]]:p-0 [&_input[type=checkbox]]:accent-admin-ink [&_[data-tw-admin-image-input]]:hidden [&_[data-tw-homepage-visibility-toggle]]:inline-flex [&_[data-tw-homepage-visibility-toggle]]:flex-row [&_[data-tw-homepage-visibility-toggle]]:items-center [&_[data-tw-homepage-visibility-toggle]_input[type=checkbox]]:min-h-[15px] [&_[data-tw-homepage-visibility-toggle]_input[type=checkbox]]:p-0 [&_[data-tw-homepage-visibility-toggle]_input[type=checkbox]]:border-0" onSubmit={submit}>
           {mode !== 'reset' && (
             <label>
               Email address
@@ -121,7 +121,7 @@ export default function AdminLoginPage({ mode = 'login' }) {
           {mode !== 'forgot' && (
             <label>
               {mode === 'reset' ? 'New password' : 'Password'}
-              <div className="admin-password-field">
+              <div className="relative [&_input]:pr-10.5 [&_button]:absolute [&_button]:top-px [&_button]:right-1 [&_button]:w-9 [&_button]:h-9 [&_button]:grid [&_button]:place-items-center [&_button]:border-0 [&_button]:text-admin-muted [&_button]:bg-transparent [&_button]:cursor-pointer">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={mode === 'reset' ? 'new-password' : 'current-password'}
@@ -153,7 +153,7 @@ export default function AdminLoginPage({ mode = 'login' }) {
               />
             </label>
           )}
-          <button type="submit" className="admin-button primary wide" disabled={busy}>
+          <button type="submit" className="min-h-[34px] inline-flex items-center justify-center gap-1.5 py-0 px-[13px] border border-transparent rounded-md text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 disabled:opacity-55 disabled:cursor-not-allowed [&.primary]:text-admin-white [&.primary]:bg-admin-ink [&.primary:hover:not(:disabled)]:bg-admin-ink-hover [&.secondary]:text-admin-text [&.secondary]:border-admin-border [&.secondary]:bg-admin-white [&.secondary:hover:not(:disabled)]:border-admin-border-strong [&.secondary:hover:not(:disabled)]:bg-admin-surface [&.danger]:text-admin-danger [&.danger]:border-admin-danger-border [&.danger]:bg-admin-danger-bg [&.danger-solid]:text-admin-white [&.danger-solid]:bg-admin-danger [&.danger-solid:hover:not(:disabled)]:bg-admin-danger-hover [&.success]:text-admin-success [&.success]:border-admin-success-border [&.success]:bg-admin-success-bg [&.wide]:w-full [&.wide]:min-h-[42px] primary wide" disabled={busy} data-tw-admin-button="" >
             {busy
               ? 'Please wait…'
               : mode === 'forgot'
@@ -164,22 +164,22 @@ export default function AdminLoginPage({ mode = 'login' }) {
             {!busy && <ArrowRight size={17} />}
           </button>
         </form>
-        <div style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+        <div className="mt-3.5 flex justify-between text-[13px]">
           {mode === 'login' ? (
-            <Link to="/admin/forgot-password" className="admin-inline-link">
+            <Link to="/admin/forgot-password" className="inline-flex items-center gap-1.5 text-admin-ink text-[12.5px] font-medium hover:underline">
               Forgot password?
             </Link>
           ) : (
-            <Link to="/admin/login" className="admin-inline-link">
+            <Link to="/admin/login" className="inline-flex items-center gap-1.5 text-admin-ink text-[12.5px] font-medium hover:underline">
               <ArrowLeft size={14} /> Back to sign in
             </Link>
           )}
         </div>
-        <p className="admin-login-foot">
+        <p className="flex items-center justify-center gap-1.5 mt-4.5 mx-0 mb-0 text-admin-muted text-xs">
           <ShieldCheck size={14} /> Protected administrator access
         </p>
       </section>
-      <p className="admin-login-copyright">HotelUpWala · Admin console</p>
+      <p className="mt-4.5 mx-0 mb-0 text-admin-subtle text-xs">HotelUpWala · Admin console</p>
     </main>
   );
 }

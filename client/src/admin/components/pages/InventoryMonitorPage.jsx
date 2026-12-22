@@ -10,20 +10,20 @@ export function InventoryMonitorPage() {
   const fetcher = (params) => adminService.inventoryOverview({ ...params, days });
 
   return (
-    <div className="admin-page">
-      <div className="admin-panel" style={{ marginBottom: 16, padding: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div className="flex flex-col gap-4.5 min-w-0 [&_.error-state]:my-4 [&_.error-state]:mx-0 [&_.error-state]:p-5 [&_.error-state]:rounded-lg [&_.error-state]:bg-admin-white [&_.huw-card]:border-0 [&_.huw-card]:shadow-none max-[640px]:gap-3.5">
+      <div className="min-w-0 border border-admin-border rounded-lg bg-admin-white shadow-[0_1px_2px_rgb(16_24_40_/_5%)] mb-4 p-4 flex gap-3 items-center flex-wrap">
         <strong>Monitoring window</strong>
         {WINDOWS.map((value) => (
           <button
             key={value}
             type="button"
-            className={`admin-button ${days === value ? 'primary' : 'secondary'}`}
+            className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 py-0 px-[13px] border border-transparent rounded-md text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 disabled:opacity-55 disabled:cursor-not-allowed [&.primary]:text-admin-white [&.primary]:bg-admin-ink [&.primary:hover:not(:disabled)]:bg-admin-ink-hover [&.secondary]:text-admin-text [&.secondary]:border-admin-border [&.secondary]:bg-admin-white [&.secondary:hover:not(:disabled)]:border-admin-border-strong [&.secondary:hover:not(:disabled)]:bg-admin-surface [&.danger]:text-admin-danger [&.danger]:border-admin-danger-border [&.danger]:bg-admin-danger-bg [&.danger-solid]:text-admin-white [&.danger-solid]:bg-admin-danger [&.danger-solid:hover:not(:disabled)]:bg-admin-danger-hover [&.success]:text-admin-success [&.success]:border-admin-success-border [&.success]:bg-admin-success-bg [&.wide]:w-full [&.wide]:min-h-[42px] ${days === value ? 'primary' : 'secondary'}`}
             onClick={() => setDays(value)}
-          >
+           data-tw-admin-button="" >
             Next {value} nights
           </button>
         ))}
-        <small className="admin-muted">Read-only. Partners are the only ones who change inventory and rates.</small>
+        <small className="text-admin-muted">Read-only. Partners are the only ones who change inventory and rates.</small>
       </div>
       <AdminResourcePage
         key={days}

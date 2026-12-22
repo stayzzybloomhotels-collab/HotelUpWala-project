@@ -67,21 +67,21 @@ const STATUS = {
 
 export function CoveragePage() {
   return (
-    <section className="admin-page">
-      <div className="admin-page-heading">
+    <section className="flex flex-col gap-4.5 min-w-0 [&_.error-state]:my-4 [&_.error-state]:mx-0 [&_.error-state]:p-5 [&_.error-state]:rounded-lg [&_.error-state]:bg-admin-white [&_.huw-card]:border-0 [&_.huw-card]:shadow-none max-[640px]:gap-3.5">
+      <div className="[&>div:first-child]:min-w-0 [&_[data-tw-admin-eyebrow]+h1]:mt-0 flex items-end justify-between gap-4 flex-wrap [&_h1]:m-0 [&_h1]:text-admin-ink [&_h1]:text-2xl [&_h1]:font-[650] [&_h1]:tracking-[-.35px] [&_h1]:leading-[1.25] [&_p]:mt-0.5 [&_p]:mx-0 [&_p]:mb-0 [&_p]:max-w-[70ch] [&_p]:text-admin-muted [&_p]:text-[13px] max-[640px]:items-start max-[640px]:flex-col max-[640px]:gap-2.5">
         <div><h1>Module coverage</h1><p>What the admin panel can do today, measured against the redesign brief. Nothing marked “Not available” has a placeholder screen.</p></div>
       </div>
-      <div className="admin-coverage">
+      <div className="grid grid-cols-2 gap-4 items-start max-[1200px]:grid-cols-1">
         {modules.map(([group, items]) => (
-          <section key={group} className="admin-panel admin-section">
-            <header className="admin-section-head"><h2>{group}</h2></header>
-            <ul className="admin-coverage-list">
+          <section key={group} className="min-w-0 border border-admin-border rounded-lg bg-admin-white shadow-[0_1px_2px_rgb(16_24_40_/_5%)] pt-4 px-4.5 pb-3 [&_[data-tw-admin-table-wrap]]:my-0 [&_[data-tw-admin-table-wrap]]:-mx-4.5 [&_[data-tw-admin-table-wrap]]:w-[calc(100%_+_36px)]">
+            <header className="flex items-center justify-between gap-3 mb-2.5 [&_h2]:m-0 [&_h2]:text-admin-ink [&_h2]:text-sm [&_h2]:font-[650]"><h2>{group}</h2></header>
+            <ul className="list-none m-0 p-0 [&_li]:grid [&_li]:grid-cols-[118px_1fr] [&_li]:gap-3 [&_li]:py-2.5 [&_li]:px-0 [&_li]:border-t [&_li]:border-admin-border-muted [&_li>[data-tw-admin-status]]:self-start [&_li>[data-tw-admin-status]]:justify-self-start [&_strong]:text-admin-ink [&_strong]:font-medium [&_a:hover]:text-admin-ink [&_a:hover]:underline [&_p]:mt-0.5 [&_p]:mx-0 [&_p]:mb-0 [&_p]:text-admin-muted [&_p]:text-[12.5px] max-[640px]:[&_li]:grid-cols-1 max-[640px]:[&_li]:gap-1.5">
               {items.map(([label, state, to, note]) => {
                 const meta = STATUS[state];
                 const Icon = meta.icon;
                 return (
                   <li key={label}>
-                    <span className={`admin-status ${meta.cls}`}><i /><Icon size={12} /> {meta.label}</span>
+                    <span className={`inline-flex items-center gap-1.5 py-0.5 pr-[9px] pl-2 rounded-full text-admin-text-gray bg-admin-border-muted text-xs font-medium capitalize whitespace-nowrap [&>i]:w-1.5 [&>i]:h-1.5 [&>i]:flex-[0_0_6px] [&>i]:rounded-full [&>i]:bg-current [&.tone-good]:text-admin-success [&.tone-good]:bg-admin-success-bg [&.tone-warn]:text-admin-warning [&.tone-warn]:bg-admin-warning-bg [&.tone-bad]:text-admin-danger [&.tone-bad]:bg-admin-danger-bg [&.tone-info]:text-admin-purple [&.tone-info]:bg-admin-purple-bg ${meta.cls}`} data-tw-admin-status="" ><i /><Icon size={12} /> {meta.label}</span>
                     <div><strong>{to ? <Link to={to}>{label}</Link> : label}</strong>{note && <p>{note}</p>}</div>
                   </li>
                 );

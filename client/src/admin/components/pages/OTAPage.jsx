@@ -57,7 +57,7 @@ export function OTAPage() {
   ];
 
   return (
-    <div className="admin-page">
+    <div className="flex flex-col gap-4.5 min-w-0 [&_.error-state]:my-4 [&_.error-state]:mx-0 [&_.error-state]:p-5 [&_.error-state]:rounded-lg [&_.error-state]:bg-admin-white [&_.huw-card]:border-0 [&_.huw-card]:shadow-none max-[640px]:gap-3.5">
       <AdminResourcePage
         title="OTA providers"
         subtitle="Register channel partners and store their credentials securely. Secrets are encrypted on the server and never shown again."

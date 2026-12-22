@@ -612,31 +612,6 @@ export default function HomePage() {
       </section>
     ) : null,
 
-    about: home?.about && (
-      <section className="page-section huw-section section-wash" aria-labelledby="about-home-heading">
-        <div className="wrap home-about-preview huw-about-card">
-          <div className="huw-about-copy">
-            <span className="eyebrow">About HotelUpWala</span>
-            <h2 id="about-home-heading">{home.about.title}</h2>
-            <p>{home.about.content}</p>
-            <div className="huw-about-actions">
-              <Link className="huw-btn navy sm" to="/about">
-                Learn More About Us <ArrowRight size={15} />
-              </Link>
-              <Link className="subtle-link" to="/hotels">
-                Explore Hotels <ArrowRight size={15} />
-              </Link>
-            </div>
-          </div>
-          {customerImageUrl(home.about.image) && (
-            <div className="huw-about-media">
-              <img src={customerImageUrl(home.about.image)} alt={home.about.title || 'About HotelUpWala'} loading="lazy" />
-            </div>
-          )}
-        </div>
-      </section>
-    ),
-
     newsletter: (
       <section className="wrap huw-newsletter-wrap" aria-labelledby="newsletter-heading">
         <div className="newsletter-section huw-newsletter">

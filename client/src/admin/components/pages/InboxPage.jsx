@@ -66,8 +66,8 @@ export function InboxPage() {
   };
 
   return (
-    <div className="admin-page">
-      <div className="admin-segmented">
+    <div className="flex flex-col gap-4.5 min-w-0 [&_.error-state]:my-4 [&_.error-state]:mx-0 [&_.error-state]:p-5 [&_.error-state]:rounded-lg [&_.error-state]:bg-admin-white [&_.huw-card]:border-0 [&_.huw-card]:shadow-none max-[640px]:gap-3.5">
+      <div className="self-start inline-flex p-1 border border-admin-border rounded-md bg-admin-white [&_button]:py-1.5 [&_button]:px-3.5 [&_button]:border-0 [&_button]:rounded [&_button]:text-admin-muted [&_button]:bg-transparent [&_button]:text-[13px] [&_button]:font-medium [&_button]:cursor-pointer [&_button:hover]:text-admin-ink [&_button.selected]:text-admin-text-orange [&_button.selected]:bg-admin-warning-soft [&_button.selected]:shadow-[inset_0_-2px_0_#fa8736]">
         <button className={type === 'messages' ? 'selected' : ''} onClick={() => selectTab('messages')}>Contact messages</button>
         <button className={type === 'tickets' ? 'selected' : ''} onClick={() => selectTab('tickets')}>Support tickets</button>
         <button className={type === 'newsletter' ? 'selected' : ''} onClick={() => selectTab('newsletter')}>Newsletter subscribers</button>

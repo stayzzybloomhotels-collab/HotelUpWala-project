@@ -4,8 +4,8 @@ import { adminService } from '../../../services/adminService.js';
 import { PROPERTY_TYPES } from '../../../utils/constants.js';
 
 const imagePreview = (row) => row.image?.url
-  ? <img className="admin-image-thumbnail" src={row.image.url} alt="" loading="lazy" />
-  : <span className="admin-muted">No image</span>;
+  ? <img className="w-14 h-[38px] block object-cover rounded bg-admin-surface" src={row.image.url} alt="" loading="lazy" />
+  : <span className="text-admin-muted">No image</span>;
 
 const propertyTypeService = {
   list: (params) => adminService.categories.list({ ...params, matchField: 'propertyType' }),
@@ -163,10 +163,10 @@ export function CataloguePage() {
     : undefined;
 
   return (
-    <div className="admin-page">
-      <div className="admin-page-heading">
-        <div><span className="admin-eyebrow">PLATFORM CONTENT</span><h1>Master data & CMS</h1><p>Maintain the catalogue and customer-facing site content.</p></div>
-        <select className="admin-select" value={selected} onChange={(event) => setParams({ resource: event.target.value })}>
+    <div className="flex flex-col gap-4.5 min-w-0 [&_.error-state]:my-4 [&_.error-state]:mx-0 [&_.error-state]:p-5 [&_.error-state]:rounded-lg [&_.error-state]:bg-admin-white [&_.huw-card]:border-0 [&_.huw-card]:shadow-none max-[640px]:gap-3.5">
+      <div className="[&>div:first-child]:min-w-0 [&_[data-tw-admin-eyebrow]+h1]:mt-0 flex items-end justify-between gap-4 flex-wrap [&_h1]:m-0 [&_h1]:text-admin-ink [&_h1]:text-2xl [&_h1]:font-[650] [&_h1]:tracking-[-.35px] [&_h1]:leading-[1.25] [&_p]:mt-0.5 [&_p]:mx-0 [&_p]:mb-0 [&_p]:max-w-[70ch] [&_p]:text-admin-muted [&_p]:text-[13px] max-[640px]:items-start max-[640px]:flex-col max-[640px]:gap-2.5">
+        <div><span className="inline-flex items-center mb-[5px] text-admin-accent text-[10.5px] leading-[1.2] font-bold tracking-[.09em] uppercase" data-tw-admin-eyebrow="" >PLATFORM CONTENT</span><h1>Master data & CMS</h1><p>Maintain the catalogue and customer-facing site content.</p></div>
+        <select className="h-[34px] py-0 px-2.5 border border-admin-border rounded-md text-admin-text bg-admin-white text-[13px] focus:border-admin-ink focus:outline-none focus:shadow-[0_0_0_3px_#142a431f]" value={selected} onChange={(event) => setParams({ resource: event.target.value })}>
           {Object.entries(resources).map(([key, value]) => <option key={key} value={key}>{value.title}</option>)}
         </select>
       </div>
