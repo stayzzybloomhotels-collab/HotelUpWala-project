@@ -21,6 +21,8 @@ import StarRating from '../../components/ui/StarRating.jsx';
 import HotelGallery from '../components/HotelGallery.jsx';
 import NearbyPlaces from '../components/NearbyPlaces.jsx';
 import '../../styles/customer/hotel-details.css';
+import SeoHead from '../../seo/SeoHead.jsx';
+import { hotelNotFoundSeo, hotelSeo } from '../../seo/hotelSeo.js';
 
 const roomIdOf = (room) => String(room?.id || room?._id || '');
 const nameOf = (item) => (typeof item === 'string' ? item : item?.name || '');
@@ -131,6 +133,7 @@ export default function HotelDetailPage() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notFound, setNotFound] = useState(false);
   const [wishlisted, setWishlisted] = useState(false);
   const [wishlistBusy, setWishlistBusy] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState('');
@@ -165,6 +168,7 @@ export default function HotelDetailPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setNotFound(false);
     try {
       const [hotelData, reviewData] = await Promise.all([
         publicApi.hotelDetails(idOrSlug, detailParams),
@@ -177,6 +181,7 @@ export default function HotelDetailPage() {
       setReviews(reviewData.data || []);
     } catch (err) {
       setError(extractError(err, 'This stay could not be found.'));
+      setNotFound(err?.response?.status === 404);
     } finally {
       setLoading(false);
     }
@@ -343,7 +348,7 @@ export default function HotelDetailPage() {
   };
 
   if (loading) return <PageLoader message="Opening the details of this stay..." />;
-  if (error) return <section className="wrap page-section"><Link className="subtle-link" to="/hotels"><ArrowLeft size={16} /> Back to stays</Link><ErrorState message={error} onRetry={load} /></section>;
+  if (error) return <><SeoHead seo={notFound ? hotelNotFoundSeo(idOrSlug) : undefined} /><section className="wrap page-section"><Link className="subtle-link" to="/hotels"><ArrowLeft size={16} /> Back to stays</Link><ErrorState message={error} onRetry={load} /></section></>;
 
   const images = (hotel.images || []).map(customerImageUrl).filter(Boolean);
   const postalCode = hotel.postalCode || hotel.address?.postalCode || hotel.pincode;
@@ -420,7 +425,10 @@ export default function HotelDetailPage() {
     },
   ].filter(Boolean);
   const showAbout = Boolean(descriptionText) || glanceFacts.length > 0;
+  const seo = hotelSeo(hotel);
   return (
+    <>
+    <SeoHead seo={seo} />
     <article className="wrap hd-page pt-[18px] pb-24 text-body max-[640px]:pt-3">
       <nav className="hd-breadcrumb mb-2 flex flex-wrap items-center gap-1.5 text-[12.5px] text-slate-500" aria-label="Breadcrumb">
         <Link to="/" aria-label="Home"><Home size={14} /></Link><ChevronRight size={13} aria-hidden="true" />
@@ -830,5 +838,6 @@ export default function HotelDetailPage() {
         </button>
       </div>
     </article>
+    </>
   );
 }

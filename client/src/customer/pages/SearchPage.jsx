@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { extractError } from '../../utils/format.js';
+import SeoHead from '../../seo/SeoHead.jsx';
+import { pageSeo } from '../../seo/hotelSeo.js';
 import { publicApi } from '../../services/publicService.js';
 import HotelCard from '../../components/ui/HotelCard.jsx';
 import HotelSearchForm from '../../components/ui/HotelSearchForm.jsx';
@@ -78,6 +80,16 @@ export default function HotelsPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const cityLabel = filters.city ? filters.city.replace(/-/g, ' ') : '';
+  const seo = useMemo(() => {
+    const listingSeo = pageSeo('/hotels', sanitizedQueryString, cityLabel);
+    const cityOnly = Boolean(filters.city)
+      && [...new URLSearchParams(sanitizedQueryString).keys()].every((key) => key === 'city');
+    if (cityOnly && !loading && Number(result.meta?.total || 0) === 0) {
+      listingSeo.robots = 'noindex,follow';
+      listingSeo.canonical = 'https://www.hotelupwala.com/hotels';
+    }
+    return listingSeo;
+  }, [cityLabel, filters.city, loading, result.meta, sanitizedQueryString]);
   const formKey = ['city', 'q', 'checkIn', 'checkOut', 'adults', 'children', 'rooms', 'roomGuests']
     .map((key) => filters[key] || '')
     .join('|');
@@ -89,6 +101,8 @@ export default function HotelsPage() {
     .some((key) => Boolean(filters[key]));
 
   return (
+    <>
+    <SeoHead seo={seo} />
     <section className="page-section wrap listing-page">
       <div className="listing-top">
         <div>
@@ -136,5 +150,6 @@ export default function HotelsPage() {
         )}
       </div>
     </section>
+    </>
   );
 }

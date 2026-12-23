@@ -1,6 +1,6 @@
 # HotelUpWala — REST API Documentation
 
-Base URL: `http://localhost:5000/api/v1` · JSON only · **225 endpoints** (the tables below are generated from the route files).
+Base URL: `http://localhost:5000/api/v1` · JSON API, plus the XML/plain-text SEO resources below · **227 endpoints** (the tables below are generated from the route files).
 
 ## 1. Conventions
 
@@ -27,6 +27,12 @@ Base URL: `http://localhost:5000/api/v1` · JSON only · **225 endpoints** (the 
 `GET /hotels` query: `city, q (name), checkIn, checkOut (both or neither), rooms, adults, children, minPrice, maxPrice, stars=3,4, minStars, amenities=pool,wi-fi (all required), propertyType=Resort,Hotel, category (slug), minRating (0-10), freeCancellation, coupleFriendly, sort=recommended|price_asc|price_desc|rating|reviews|newest, page, limit`.
 With dates, only hotels that have a room type free for **every night** and large enough for the party are returned, with `pricePerNight`. Unknown cities/categories/amenities return an empty list (never “everything”).
 `GET /hotels/:idOrSlug?checkIn&checkOut&rooms&adults&children` → hotel + rooms with `available`, `roomsLeft`, `pricePerNight`, `roomChargesForStay`. Private contact data and internal fields are never returned (explicit whitelist).
+
+## 2.1 SEO resources
+
+`GET /sitemap.xml` returns XML for public website pages, active city listings with public hotels, and hotels matching the same `Hotel.publicFilter()` used by customer search. The sitemap is read from MongoDB on each request (with a short HTTP cache window). `GET /robots.txt` returns crawler rules and points to `https://www.hotelupwala.com/sitemap.xml`.
+
+The production customer domain exposes these resources at `/sitemap.xml` and `/robots.txt`; locally they are available at `http://localhost:5000/api/v1/sitemap.xml` and `http://localhost:5000/api/v1/robots.txt`.
 
 ## 3. Key flows with examples
 

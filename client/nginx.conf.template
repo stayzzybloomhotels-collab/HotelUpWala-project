@@ -10,6 +10,18 @@ server {
         return 200 "ok\n";
     }
 
+    location = /sitemap.xml {
+        proxy_pass http://${API_UPSTREAM}/api/v1/sitemap.xml;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /robots.txt {
+        proxy_pass http://${API_UPSTREAM}/api/v1/robots.txt;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location /api/ {
         proxy_pass http://${API_UPSTREAM};
         proxy_http_version 1.1;

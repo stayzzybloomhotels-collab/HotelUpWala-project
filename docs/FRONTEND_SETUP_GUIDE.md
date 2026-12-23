@@ -63,3 +63,26 @@ The source includes these production URL defaults; explicit Vercel values may
 override them for staging or preview deployments. Attach each production
 domain to its corresponding Vercel project; the Vendor Portal domain must not
 be left on a parked DNS/hosting page.
+
+The customer Vercel project also serves `/sitemap.xml` and `/robots.txt` and
+renders hotel and city-listing metadata on the server for crawlers and link
+previews. Its functions call the existing public API. Set the runtime
+environment variable `SEO_API_BASE_URL` to the same API base URL as
+`VITE_API_BASE_URL` when deploying to a non-production backend; the production
+default is `https://hotelupwala-project-production.up.railway.app/api/v1`.
+Keep the `api/` functions and the `dist/index.html` function include configured
+in `vercel.json` when changing the customer project's build or output settings.
+
+For the Docker/Nginx frontend deployment, the exact root sitemap and robots
+paths proxy to the same API endpoints. Rebuild and redeploy both the backend
+and customer frontend after changing these routes.
+
+Local smoke checks after starting the API:
+
+```bash
+curl -i http://localhost:5173/sitemap.xml
+curl -i http://localhost:5173/robots.txt
+```
+
+Vite proxies those root paths to the API's `/api/v1/sitemap.xml` and
+`/api/v1/robots.txt` endpoints during local development.

@@ -6,6 +6,60 @@ import { PROPERTY_TYPES } from '../../../constants/index.js';
 import { getSettings } from '../../../services/settingsService.js';
 import * as hotels from '../services/hotel.service.js';
 import { notifyAdmins } from '../../notifications/services/notification.service.js';
+import { buildSitemapXml, SITE_ORIGIN } from '../services/sitemap.service.js';
+
+export const sitemap = asyncHandler(async (_req, res) => {
+  const [hotels, cityRows] = await Promise.all([
+    Hotel.find(Hotel.publicFilter()).select('slug updatedAt').sort({ slug: 1 }).lean(),
+    Hotel.aggregate([
+      { $match: Hotel.publicFilter() },
+      { $group: { _id: '$cityKey', hotelCount: { $sum: 1 }, lastmod: { $max: '$updatedAt' } } },
+    ]),
+  ]);
+  const activeCities = await City.find({ active: true }).select('key').lean();
+  const counts = new Map(cityRows.map((city) => [city._id, city]));
+  const cities = activeCities
+    .map((city) => {
+      const count = counts.get(city.key);
+      return count ? { key: city.key, hotelCount: count.hotelCount, lastmod: count.lastmod } : null;
+    })
+    .filter(Boolean);
+
+  res
+    .status(200)
+    .type('application/xml')
+    .set('Cache-Control', 'public, max-age=60, stale-while-revalidate=60')
+    .send(buildSitemapXml({ hotels, cities }));
+});
+
+export const robots = (_req, res) => {
+  res
+    .status(200)
+    .type('text/plain')
+    .set('Cache-Control', 'public, max-age=3600')
+    .send([
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /api/',
+      'Disallow: /admin/',
+      'Disallow: /vendor/',
+      'Disallow: /account',
+      'Disallow: /addresses',
+      'Disallow: /bookings',
+      'Disallow: /checkout',
+      'Disallow: /login',
+      'Disallow: /my-bookings',
+      'Disallow: /notifications',
+      'Disallow: /payment/',
+      'Disallow: /profile',
+      'Disallow: /register',
+      'Disallow: /reviews',
+      'Disallow: /support',
+      'Disallow: /wishlist',
+      `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
+      '',
+    ].join('\n'));
+};
 
 export const search = asyncHandler(async (req, res) => {
   const r = await hotels.searchHotels(req.valid.query);

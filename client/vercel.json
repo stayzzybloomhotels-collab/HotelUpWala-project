@@ -1,6 +1,30 @@
 
 {
+  "functions": {
+    "api/seo/hotel/[slug].js": {
+      "includeFiles": "dist/index.html"
+    },
+    "api/seo/listing.js": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "rewrites": [
+    {
+      "source": "/robots.txt",
+      "destination": "/api/robots"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/hotels/:slug",
+      "destination": "/api/seo/hotel/:slug"
+    },
+    {
+      "source": "/hotels",
+      "destination": "/api/seo/listing"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"

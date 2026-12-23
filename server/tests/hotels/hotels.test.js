@@ -52,6 +52,38 @@ describe('Vendor onboarding, KYC and approval workflow', () => {
 });
 
 describe('Property approval workflow and public visibility', () => {
+  it('publishes live hotels and active city pages in the sitemap, refreshing after visibility changes', async () => {
+    const vendor = await makeVendor();
+    const { hotel: live } = await makeHotel(vendor.vendor, { city: 'Sitemap City', days: 0 });
+    const { hotel: pending } = await makeHotel(vendor.vendor, { city: 'Sitemap City', approvalStatus: 'pending', days: 0 });
+    const { hotel: rejected } = await makeHotel(vendor.vendor, { city: 'Sitemap City', approvalStatus: 'rejected', days: 0 });
+    const { hotel: hidden } = await makeHotel(vendor.vendor, { city: 'Sitemap City', extra: { publiclyVisible: false }, days: 0 });
+    const { hotel: inactive } = await makeHotel(vendor.vendor, { city: 'Sitemap City', extra: { isActive: false }, days: 0 });
+    const { hotel: deleted } = await makeHotel(vendor.vendor, { city: 'Sitemap City', extra: { deletedAt: new Date() }, days: 0 });
+    const { hotel: unapprovedVendorHotel } = await makeHotel(vendor.vendor, { city: 'Sitemap City', extra: { vendorActive: false }, days: 0 });
+    await M.City.create({ name: 'Sitemap City', key: 'sitemap city', active: true });
+
+    const sitemap = await api().get('/api/v1/sitemap.xml');
+    expect(sitemap.status).toBe(200);
+    expect(sitemap.headers['content-type']).toContain('application/xml');
+    expect(sitemap.text).toContain('<urlset');
+    expect(sitemap.text).toContain('https://www.hotelupwala.com/hotels?city=sitemap%20city');
+    expect(sitemap.text).toContain(`/hotels/${live.slug}`);
+    for (const hotel of [pending, rejected, hidden, inactive, deleted, unapprovedVendorHotel]) {
+      expect(sitemap.text).not.toContain(`/hotels/${hotel.slug}`);
+    }
+
+    await M.Hotel.updateOne({ _id: live._id }, { $set: { publiclyVisible: false } });
+    const refreshed = await api().get('/api/v1/sitemap.xml');
+    expect(refreshed.text).not.toContain(`/hotels/${live.slug}`);
+
+    const robots = await api().get('/api/v1/robots.txt');
+    expect(robots.status).toBe(200);
+    expect(robots.headers['content-type']).toContain('text/plain');
+    expect(robots.text).toContain('Disallow: /admin/');
+    expect(robots.text).toContain('Sitemap: https://www.hotelupwala.com/sitemap.xml');
+  });
+
   it('only approved + active hotels of approved vendors are customer-visible', async () => {
     const v = await makeVendor(); const a = await makeAdmin();
     const { hotel: draft } = await makeHotel(v.vendor, { approvalStatus: 'draft', city: 'Visibleville' });

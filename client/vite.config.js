@@ -11,6 +11,16 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true,
       },
+      '/sitemap.xml': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        rewrite: () => '/api/v1/sitemap.xml',
+      },
+      '/robots.txt': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        rewrite: () => '/api/v1/robots.txt',
+      },
       '/uploads': {
         target: 'http://localhost:5000',
         changeOrigin: true,

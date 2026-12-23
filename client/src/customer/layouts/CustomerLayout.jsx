@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell, Building2, ChevronDown, Facebook, Heart, Instagram, Linkedin,
   LogOut, Mail, MapPin, Menu, Phone, Ticket, UserRound, X, Youtube,
@@ -12,6 +12,8 @@ import NotificationBell from '../../components/ui/NotificationBell.jsx';
 import ProfileAvatar from '../../components/ui/ProfileAvatar.jsx';
 import { PROPERTY_TYPES, VENDOR_PORTAL_URL } from '../../utils/constants.js';
 import { resolveMediaUrl } from '../../utils/format.js';
+import SeoHead from '../../seo/SeoHead.jsx';
+import { pageSeo } from '../../seo/hotelSeo.js';
 
 const DEFAULT_CONTACT = {
   phone: '+91 92171 77397',
@@ -36,6 +38,7 @@ export default function CustomerLayout() {
   const auth = useAuth('customer');
   const navigate = useNavigate();
   const location = useLocation();
+  const seo = useMemo(() => pageSeo(location.pathname, location.search), [location.pathname, location.search]);
 
   useEffect(() => {
     if (!auth.initialized && !auth.loading) auth.ensureSession();
@@ -114,6 +117,7 @@ export default function CustomerLayout() {
 
   return (
     <>
+      {!/^\/hotels\/[^/]+$/.test(location.pathname) && <SeoHead seo={seo} />}
       <div className="topbar">
         <div className="wrap topbar-inner">
           <div className="topbar-left">

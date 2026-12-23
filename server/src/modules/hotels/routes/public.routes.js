@@ -9,6 +9,8 @@ import * as bv from '../../bookings/validators/booking.validator.js';
 import * as bookingController from '../../bookings/controllers/booking.controller.js';
 
 const r = Router();
+r.get('/sitemap.xml', c.sitemap);
+r.get('/robots.txt', c.robots);
 r.get('/hotels', validate({ query: hv.searchQuery }), c.search);
 r.get('/hotels/:idOrSlug', validate({ params: hv.hotelParam, query: hv.detailQuery }), c.details);
 r.get('/hotels/:idOrSlug/reviews', validate({ params: hv.hotelParam, query: pv.reviewsQuery }), c.hotelReviews);
