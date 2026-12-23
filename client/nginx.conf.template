@@ -22,6 +22,55 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    location = / {
+        if ($http_user_agent ~* "(googlebot|bingbot|yandexbot|duckduckbot|baiduspider|applebot|facebookexternalhit|twitterbot|linkedinbot|slackbot)") {
+            return 418;
+        }
+        try_files $uri $uri/ /index.html;
+    }
+
+    location = /hotels {
+        if ($http_user_agent ~* "(googlebot|bingbot|yandexbot|duckduckbot|baiduspider|applebot|facebookexternalhit|twitterbot|linkedinbot|slackbot)") {
+            return 419;
+        }
+        try_files $uri $uri/ /index.html;
+    }
+
+    location ~ ^/hotels/(?<hotel_slug>[^/]+)/?$ {
+        if ($http_user_agent ~* "(googlebot|bingbot|yandexbot|duckduckbot|baiduspider|applebot|facebookexternalhit|twitterbot|linkedinbot|slackbot)") {
+            return 420;
+        }
+        try_files $uri $uri/ /index.html;
+    }
+
+    location ~ ^/(about|contact|faq|offers|privacy-policy|terms-conditions|cancellation-policy)/?$ {
+        if ($http_user_agent ~* "(googlebot|bingbot|yandexbot|duckduckbot|baiduspider|applebot|facebookexternalhit|twitterbot|linkedinbot|slackbot)") {
+            return 418;
+        }
+        try_files $uri $uri/ /index.html;
+    }
+
+    error_page 418 = @seo_root;
+    error_page 419 = @seo_listing;
+    error_page 420 = @seo_hotel;
+    location @seo_root {
+        proxy_pass http://${API_UPSTREAM}/api/v1/seo/page?path=$uri;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location @seo_listing {
+        proxy_pass http://${API_UPSTREAM}/api/v1/seo/listing$is_args$args;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location @seo_hotel {
+        proxy_pass http://${API_UPSTREAM}/api/v1/seo/hotel/$hotel_slug;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location /api/ {
         proxy_pass http://${API_UPSTREAM};
         proxy_http_version 1.1;

@@ -11,6 +11,9 @@ import * as bookingController from '../../bookings/controllers/booking.controlle
 const r = Router();
 r.get('/sitemap.xml', c.sitemap);
 r.get('/robots.txt', c.robots);
+r.get('/seo/hotel/:slug', c.prerenderHotel);
+r.get('/seo/listing', c.prerenderListing);
+r.get('/seo/page', c.prerenderPage);
 r.get('/hotels', validate({ query: hv.searchQuery }), c.search);
 r.get('/hotels/:idOrSlug', validate({ params: hv.hotelParam, query: hv.detailQuery }), c.details);
 r.get('/hotels/:idOrSlug/reviews', validate({ params: hv.hotelParam, query: pv.reviewsQuery }), c.hotelReviews);

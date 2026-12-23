@@ -7,6 +7,7 @@ import { getSettings } from '../../../services/settingsService.js';
 import * as hotels from '../services/hotel.service.js';
 import { notifyAdmins } from '../../notifications/services/notification.service.js';
 import { buildSitemapXml, SITE_ORIGIN } from '../services/sitemap.service.js';
+import { hotelSeoMetadata, listingSeoMetadata, pageSeoMetadata, prerenderHtml } from '../services/seo.service.js';
 
 export const sitemap = asyncHandler(async (_req, res) => {
   const [hotels, cityRows] = await Promise.all([
@@ -60,6 +61,55 @@ export const robots = (_req, res) => {
       '',
     ].join('\n'));
 };
+
+export const prerenderHotel = asyncHandler(async (req, res) => {
+  try {
+    const hotel = await hotels.findPublicHotel(req.valid?.params?.slug || req.params.slug);
+    const seo = hotelSeoMetadata(hotel);
+    res.status(200).type('html').set('Cache-Control', 'public, max-age=300').send(prerenderHtml({
+      ...seo,
+      heading: hotel.hotelName,
+      body: hotel.description || `${hotel.hotelName}${hotel.city ? ` in ${hotel.city}` : ''}`,
+    }));
+  } catch (error) {
+    if (error?.statusCode && error.statusCode !== 404) throw error;
+    const slug = req.valid?.params?.slug || req.params.slug;
+    const canonical = `https://www.hotelupwala.com/hotels/${encodeURIComponent(slug)}`;
+    res.status(404).type('html').set('Cache-Control', 'no-store').send(prerenderHtml({
+      title: 'Hotel not found | HotelUpWala',
+      description: 'This hotel page is not available on HotelUpWala.',
+      canonical,
+      robots: 'noindex,follow',
+      heading: 'Hotel not found',
+      body: 'This hotel is unavailable or may have been removed.',
+    }));
+  }
+});
+
+export const prerenderListing = asyncHandler(async (req, res) => {
+  const cityKey = String(req.query.city || '').trim();
+  let cityName = '';
+  if (cityKey) {
+    const city = await City.findOne({ active: true, key: cityKey.toLowerCase() }).select('name').lean();
+    if (city) cityName = city.name;
+  }
+  const onlyCity = cityName && Object.keys(req.query).length === 1;
+  const seo = onlyCity ? listingSeoMetadata(cityName, cityKey) : listingSeoMetadata('');
+  if (!onlyCity) Object.assign(seo, { canonical: `${SEO_SITE_ORIGIN}/hotels`, robots: 'noindex,follow' });
+  res.status(200).type('html').set('Cache-Control', 'public, max-age=300').send(prerenderHtml({
+    ...seo,
+    heading: onlyCity ? `Hotels in ${cityName}` : 'Explore Hotels',
+  }));
+});
+
+export const prerenderPage = asyncHandler(async (req, res) => {
+  const path = String(req.query.path || '/');
+  const seo = pageSeoMetadata(path);
+  res.status(200).type('html').set('Cache-Control', 'public, max-age=300').send(prerenderHtml({
+    ...seo,
+    heading: seo.title,
+  }));
+});
 
 export const search = asyncHandler(async (req, res) => {
   const r = await hotels.searchHotels(req.valid.query);
