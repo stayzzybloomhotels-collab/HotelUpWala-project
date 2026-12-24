@@ -36,6 +36,7 @@ const schema = z.object({
   MSG91_AUTH_KEY: z.string().optional(),
   MSG91_TEMPLATE_ID: z.string().optional(),
   ENABLE_JOBS: bool(true),
+  GOOGLE_HOTELS_PARTNER_KEY: z.string().optional(),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
 });
 

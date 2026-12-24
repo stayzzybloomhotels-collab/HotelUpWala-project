@@ -254,6 +254,17 @@ export const adminService = {
     adminApi.get("/admin/ota/connections", { params }).then((r) => r.data),
   reviewOTAConnection: (id, payload) =>
     adminApi.patch(`/admin/ota/connections/${id}`, payload).then((r) => r.data.data),
+
+    // Google Hotels
+  googleOverview: () => adminApi.get("/admin/google-hotels/overview").then((r) => r.data.data),
+  googleSaveSettings: (payload) => adminApi.patch("/admin/google-hotels/settings", payload).then((r) => r.data.data),
+  googleProperties: (params) => adminApi.get("/admin/google-hotels/properties", { params }).then((r) => r.data),
+  googleSaveMapping: (id, payload) => adminApi.put(`/admin/google-hotels/properties/${id}/mapping`, payload).then((r) => r.data.data),
+  googleRemoveMapping: (id) => adminApi.delete(`/admin/google-hotels/properties/${id}/mapping`).then((r) => r.data.data),
+  googleAri: (id) => adminApi.get(`/admin/google-hotels/properties/${id}/ari`).then((r) => r.data.data),
+  googleDryRun: () => adminApi.post("/admin/google-hotels/dry-run").then((r) => r.data.data),
+  googleLogs: (params) => adminApi.get("/admin/google-hotels/logs", { params }).then((r) => r.data),
+  
   inventoryOverview: (params) =>
 +    adminApi.get("/admin/inventory/overview", { params }).then((r) => r.data),
 

@@ -30,3 +30,4 @@ export { default as Settings } from './Settings.js';
 export { default as OTAProvider } from './OTAProvider.js';
 export { default as OTAConnection } from './OTAConnection.js';
 export { default as Counter, nextSequence } from './Counter.js';
+export { GoogleHotelsSettings, GooglePropertyMapping, GoogleSyncLog } from './GoogleHotels.js';

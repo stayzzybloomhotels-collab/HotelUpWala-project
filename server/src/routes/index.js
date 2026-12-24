@@ -13,6 +13,7 @@ import adminSystem from '../modules/admin/routes/system.routes.js';
 import engagementRoutes from '../modules/engagement/routes/engagement.routes.js';
 import adminOTA from '../modules/admin/routes/ota.routes.js';
 import adminInventory from '../modules/admin/routes/inventory.routes.js';
+import adminGoogle from '../modules/admin/routes/google.routes.js';
 
 const router = Router();
 router.get('/ping', (_req, res) => res.json({ success: true, data: { pong: true } }));
@@ -32,4 +33,5 @@ router.use('/admin', adminInventory);
 router.use('/', engagementRoutes);
 router.use('/', publicRoutes);
 router.use('/', bookingRoutes);
+router.use('/admin', adminGoogle);
 export default router;

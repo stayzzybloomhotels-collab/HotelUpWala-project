@@ -20,6 +20,7 @@ import ReportsPage from '../pages/ReportsPage.jsx';
 import { ReviewsPage } from '../pages/ReviewsPage.jsx';
 import SettingsPage from '../pages/SettingsPage.jsx';
 import { VendorsPage } from '../pages/VendorsPage.jsx';
+import { GoogleHotelsPage } from '../pages/GoogleHotelsPage.jsx';
 
 const AdminRoutes = [
   { path: '/admin/login', element: <AdminLoginPage mode="login" /> },
@@ -49,6 +50,7 @@ const AdminRoutes = [
       { path: 'inventory', element: <InventoryMonitorPage /> },
       { path: 'ota', element: <OTAPage /> },
       { path: 'coverage', element: <CoveragePage /> },
+      { path: 'google-hotels', element: <GoogleHotelsPage /> },
     ],
   },
 ];

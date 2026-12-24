@@ -59,6 +59,7 @@ export const adminNavigation = [
     items: [
       { to: '/admin/inventory', label: 'Inventory monitor', icon: CalendarRange, perm: 'hotels.view' },
       { to: '/admin/ota', label: 'OTA & channels', icon: Network, perm: 'settings.manage' },
+      { to: '/admin/google-hotels', label: 'Google Hotels', icon: Hotel, perm: 'settings.manage' },
     ],
   },
   {
