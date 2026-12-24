@@ -166,7 +166,7 @@ export const retryRefund = asyncHandler(async (req, res) => {
   await audit(req, { action: 'refund.retry', entityType: 'Refund', entityId: r._id, summary: r.status });
   ok(res, r);
 });
-export const reconcile = asyncHandler(async (req, res) => { const r = await reconcilePendingPayments({ olderThanMinutes: 0 }); await audit(req, { action: 'payments.reconcile', entityType: 'Payment', summary: JSON.stringify(r) }); ok(res, r); });
+export const reconcile = asyncHandler(async (req, res) => { const r = await reconcilePendingPayments({ olderThanMinutes: 0, force: true }); await audit(req, { action: 'payments.reconcile', entityType: 'Payment', summary: JSON.stringify(r) }); ok(res, r); });
 
 // ---------------------------------------------------------------- payouts & vendor ledger
 export const payoutList = asyncHandler(async (req, res) => {

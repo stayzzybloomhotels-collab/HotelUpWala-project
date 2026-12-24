@@ -4,13 +4,15 @@ import logger from '../../config/logger.js';
 const redact = (value) => {
   if (value === undefined || value === null) return undefined;
   let text = String(value);
-  for (const secret of [env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET].filter(Boolean)) {
+  for (const secret of [env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET, env.EMAIL_PASSWORD].filter(Boolean)) {
     text = text.split(secret).join('[REDACTED]');
   }
   return text
     .replace(/\brzp_(?:live|test)_[A-Za-z0-9]+\b/gi, '[REDACTED_KEY_ID]')
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED_EMAIL]')
     .replace(/\+?\d[\d\s().-]{7,}\d/g, '[REDACTED_PHONE]')
+    .replace(/\b(authorization\s*[:=]\s*)(?:basic|bearer)\s+\S+/gi, '$1[REDACTED]')
+    .replace(/\b(password|pass|secret|token)\s*[:=]\s*[^\s,;]+/gi, '$1=[REDACTED]')
     .slice(0, 300);
 };
 
@@ -20,20 +22,26 @@ const safeString = (value) => {
 };
 
 export function paymentErrorContext(error) {
+  const responseData = error?.response?.data;
   const body = error?.error && typeof error.error === 'object'
     ? error.error
-    : error?.response?.data?.error && typeof error.response.data.error === 'object'
-      ? error.response.data.error
-      : {};
+    : responseData?.error && typeof responseData.error === 'object'
+      ? responseData.error
+      : responseData && typeof responseData === 'object'
+        ? responseData
+        : {};
   const status = error?.statusCode ?? error?.status ?? error?.response?.status;
+  const message = typeof error === 'string' ? error : body.description ?? error?.description ?? error?.message;
   return {
-    errorName: safeString(error?.name),
+    errorName: safeString(error?.name) || (typeof error === 'string' ? 'Error' : undefined),
     httpStatus: Number.isInteger(Number(status)) ? Number(status) : undefined,
+    responseStatus: Number.isInteger(Number(error?.response?.status)) ? Number(error.response.status) : undefined,
     errorCode: safeString(body.code ?? error?.code),
+    razorpayErrorCode: safeString(body.code),
     source: safeString(body.source),
     step: safeString(body.step),
     reason: safeString(body.reason),
-    description: safeString(body.description ?? error?.message),
+    description: safeString(message) || 'Gateway operation failed without error details',
   };
 }
 

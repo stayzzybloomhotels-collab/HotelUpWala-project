@@ -32,6 +32,12 @@ const schema = new mongoose.Schema(
     paymentMethod: String,
     failureReason: String,
     capturedAt: Date,
+    reconciliationAttempts: { type: Number, default: 0 },
+    lastReconciliationAt: Date,
+    nextReconciliationAt: Date,
+    reconciliationBlocked: { type: Boolean, default: false },
+    reconciliationError: String,
+    reconciliationLockUntil: Date,
     refundedAmount: { type: Number, default: 0 },
     raw: { type: mongoose.Schema.Types.Mixed, select: false }, // last gateway payload for reconciliation
   },
@@ -63,6 +69,12 @@ schema.set("toJSON", {
   transform: (_d, r) => {
     delete r.__v;
     delete r.raw;
+    delete r.reconciliationAttempts;
+    delete r.lastReconciliationAt;
+    delete r.nextReconciliationAt;
+    delete r.reconciliationBlocked;
+    delete r.reconciliationError;
+    delete r.reconciliationLockUntil;
     return r;
   },
 });

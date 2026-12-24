@@ -35,7 +35,7 @@ export default function AdminLoginPage({ mode = 'login' }) {
     try {
       if (mode === 'forgot') {
         await authApi.forgotPassword('admin', { email: values.email.trim() });
-        toast.success('If an admin account exists, reset instructions have been sent.');
+        toast.success('If an admin account exists, the reset request was received. If an email doesn\'t arrive, delivery may be temporarily unavailable; try again later.');
         return;
       }
       if (mode === 'reset') {

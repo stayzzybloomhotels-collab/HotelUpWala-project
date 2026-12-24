@@ -22,6 +22,8 @@ Base URL: `http://localhost:5000/api/v1` · JSON API, plus the XML/plain-text SE
 
 **Rate limits** (per IP, per 15 min unless noted): global 600 · login 10 · OTP/forgot-password 8 · register/refresh/reset 30 · contact/newsletter 20 per hour. Accounts lock for 15 min after 5 wrong passwords.
 
+Password-reset requests return a generic accepted response to avoid revealing whether an account exists. Acceptance does not confirm email delivery; SMTP delivery failures are logged server-side.
+
 ## 2. Search & hotel details (customer-facing)
 
 `GET /hotels` query: `city, q (name), checkIn, checkOut (both or neither), rooms, adults, children, minPrice, maxPrice, stars=3,4, minStars, amenities=pool,wi-fi (all required), propertyType=Resort,Hotel, category (slug), minRating (0-10), freeCancellation, coupleFriendly, sort=recommended|price_asc|price_desc|rating|reviews|newest, page, limit`.

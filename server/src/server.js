@@ -2,6 +2,7 @@ import http from 'node:http';
 import env from './config/env.js';
 import logger from './config/logger.js';
 import { connectDB, disconnectDB } from './config/db.js';
+import { verifyEmailConnection } from './services/emailService.js';
 import app from './app.js';
 
 async function main() {
@@ -16,6 +17,7 @@ async function main() {
   if (jobs && env.ENABLE_JOBS) jobs.startJobs();
 
   server.listen(env.PORT, () => logger.info(`HotelUpWala API listening on :${env.PORT} (${env.NODE_ENV})`));
+  if (env.EMAIL_HOST) void verifyEmailConnection();
 
   const shutdown = async (sig) => {
     logger.info(`${sig} received, shutting down`);

@@ -1,12 +1,14 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { startApp, stopApp, api, bearer, makeCustomer, makeVendor, makeAdmin, makeHotel, futureDate, M } from '../helpers/index.js';
 import { stay, book, payAndVerify, invRow } from '../helpers/booking.js';
 import { mockGateway, signWebhookForTests } from '../../src/modules/payments/providers/index.js';
 import { razorpay } from '../../src/modules/payments/providers/razorpay.js';
+import { reconcilePendingPayments } from '../../src/modules/payments/services/payment.service.js';
 import { hmacSha256 } from '../../src/utils/crypto.js';
 
 beforeAll(startApp); afterAll(stopApp);
 beforeEach(() => mockGateway.reset());
+afterEach(() => vi.restoreAllMocks());
 
 const hook = (event, { eventId, sign = true, signature } = {}) => {
   const raw = JSON.stringify(event);
@@ -133,6 +135,71 @@ describe('Gateway failures and reconciliation', () => {
     expect(r.status).toBe(200); expect(r.body.data.confirmed).toBeGreaterThanOrEqual(1);
     expect((await M.Booking.findById(id)).bookingStatus).toBe('confirmed');
     expect((await api().post('/api/v1/admin/payments/reconcile')).status).toBe(401);
+  });
+  it('backs off permanent Razorpay errors and permits an explicit admin retry', async () => {
+    const { id, orderId } = await newBooking();
+    const payment = await M.Payment.findOne({ gatewayOrderId: orderId });
+    const fetch = vi.spyOn(mockGateway, 'fetchOrderPayments').mockRejectedValueOnce({
+      statusCode: 401,
+      error: { code: 'AUTHENTICATION_ERROR', description: 'Invalid key_secret=never-log-this' },
+    });
+
+    const first = await reconcilePendingPayments({ olderThanMinutes: 0 });
+    expect(first).toMatchObject({ checked: 1, errors: 1, confirmed: 0 });
+    let updated = await M.Payment.findById(payment._id);
+    expect(updated.reconciliationAttempts).toBe(1);
+    expect(updated.reconciliationBlocked).toBe(true);
+    expect(updated.reconciliationError).not.toContain('never-log-this');
+    expect((await reconcilePendingPayments({ olderThanMinutes: 0 })).checked).toBe(0);
+
+    const manual = await reconcilePendingPayments({ olderThanMinutes: 0, force: true });
+    expect(manual).toMatchObject({ checked: 1, pending: 1 });
+    updated = await M.Payment.findById(payment._id);
+    expect(updated.reconciliationBlocked).toBe(false);
+    expect((await M.Booking.findById(id)).bookingStatus).toBe('payment_pending');
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it('claims a stale payment once when reconcilers overlap', async () => {
+    const { orderId } = await newBooking();
+    let releaseFetch;
+    let startedFetch;
+    const started = new Promise((resolve) => { startedFetch = resolve; });
+    const waitForFetch = new Promise((resolve) => { releaseFetch = resolve; });
+    const fetch = vi.spyOn(mockGateway, 'fetchOrderPayments').mockImplementation(async () => {
+      startedFetch();
+      await waitForFetch;
+      return { items: [] };
+    });
+
+    const firstRun = reconcilePendingPayments({ olderThanMinutes: 0 });
+    await started;
+    const overlappingRun = reconcilePendingPayments({ olderThanMinutes: 0 });
+    releaseFetch();
+    const [first, second] = await Promise.all([firstRun, overlappingRun]);
+    expect(first.checked + second.checked).toBe(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((await M.Payment.findOne({ gatewayOrderId: orderId })).reconciliationAttempts).toBe(1);
+  });
+  it('does not confirm or overwrite a booking for an authorized payment', async () => {
+    const { id, orderId } = await newBooking();
+    const payment = await M.Payment.findOne({ gatewayOrderId: orderId });
+    mockGateway.simulatePayment(orderId, { status: 'authorized' });
+
+    const result = await reconcilePendingPayments({ olderThanMinutes: 0 });
+    expect(result).toMatchObject({ checked: 1, pending: 1, confirmed: 0 });
+    expect((await M.Payment.findById(payment._id)).status).toBe('created');
+    expect((await M.Booking.findById(id)).bookingStatus).toBe('payment_pending');
+  });
+  it('rejects captured gateway data without a payment ID', async () => {
+    const { id, orderId } = await newBooking();
+    const payment = await M.Payment.findOne({ gatewayOrderId: orderId });
+    vi.spyOn(mockGateway, 'fetchOrderPayments').mockResolvedValueOnce({
+      items: [{ id: '', order_id: orderId, amount: payment.amountPaise, currency: payment.currency, status: 'captured' }],
+    });
+
+    const result = await reconcilePendingPayments({ olderThanMinutes: 0 });
+    expect(result).toMatchObject({ checked: 1, errors: 1, confirmed: 0 });
+    expect((await M.Booking.findById(id)).bookingStatus).toBe('payment_pending');
   });
   it('refund.processed webhook updates the refund once', async () => {
     const { c, b, id, orderId } = await newBooking(); await payAndVerify(c, b);

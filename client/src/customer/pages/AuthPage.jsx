@@ -297,7 +297,7 @@ export default function AuthPage({ mode }) {
         if (message) throw new Error(message);
         await authApi.forgotPassword("customer", { email: form.email.trim() });
         toast.success(
-          "If an account exists, password reset instructions are on their way.",
+          "If an account exists, the reset request was received. If an email doesn't arrive, delivery may be temporarily unavailable; try again later.",
         );
         setError("");
       } else if (mode === "reset") {

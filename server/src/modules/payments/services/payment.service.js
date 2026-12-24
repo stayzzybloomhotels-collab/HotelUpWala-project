@@ -47,7 +47,7 @@ async function finalizeCaptured(payment, gwPayment, { signatureVerified = false,
     await Payment.updateOne({ _id: payment._id }, { $set: { status: P.FAILED, failureReason: 'payment_not_captured', raw: gwPayment } });
     throw ApiError.conflict('Payment is not captured yet', 'PAYMENT_NOT_CAPTURED');
   }
-  if (gwPayment.order_id !== payment.gatewayOrderId || Number(gwPayment.amount) !== payment.amountPaise || (gwPayment.currency || 'INR') !== payment.currency) {
+  if (!gwPayment.id || gwPayment.order_id !== payment.gatewayOrderId || Number(gwPayment.amount) !== payment.amountPaise || gwPayment.currency !== payment.currency) {
     await Payment.updateOne({ _id: payment._id }, { $set: { failureReason: 'amount_or_order_mismatch', raw: gwPayment } });
     await notifyAdmins({ type: 'payment_mismatch', title: 'Payment mismatch', message: `Order ${payment.gatewayOrderId}: gateway amount ${gwPayment.amount} vs expected ${payment.amountPaise}`, data: { paymentId: payment._id } });
     throw ApiError.unprocessable('Payment details do not match the booking', 'PAYMENT_MISMATCH');
@@ -155,16 +155,100 @@ async function processEvent(event, eventId) {
 }
 
 /** Safety net for lost webhooks: ask the gateway about stale unpaid orders and finalise any that were actually paid. */
-export async function reconcilePendingPayments({ olderThanMinutes = 2, limit = 100 } = {}) {
-  const cutoff = new Date(Date.now() - olderThanMinutes * 60_000);
-  const list = await Payment.find({ status: { $in: [P.CREATED, P.FAILED] }, createdAt: { $lt: cutoff, $gt: new Date(Date.now() - 48 * 3_600_000) } }).limit(limit);
-  const out = { checked: list.length, confirmed: 0, errors: 0 };
-  for (const p of list) {
+export async function reconcilePendingPayments({ olderThanMinutes = 2, limit = 100, force = false } = {}) {
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - olderThanMinutes * 60_000);
+  const staleCutoff = new Date(now.getTime() - 48 * 3_600_000);
+  const retryFilters = force ? [] : [
+    { reconciliationBlocked: { $ne: true } },
+    { $or: [{ nextReconciliationAt: { $exists: false } }, { nextReconciliationAt: { $lte: now } }] },
+  ];
+  const candidates = await Payment.find({
+    status: { $in: [P.CREATED, P.FAILED] },
+    createdAt: { $lt: cutoff, $gt: staleCutoff },
+    $and: [
+      ...retryFilters,
+      { $or: [{ reconciliationLockUntil: { $exists: false } }, { reconciliationLockUntil: { $lte: now } }] },
+    ],
+  }).sort({ createdAt: 1 }).select('_id').limit(limit).lean();
+  const out = { checked: 0, confirmed: 0, pending: 0, errors: 0 };
+  for (const candidate of candidates) {
+    const claimNow = new Date();
+    const p = await Payment.findOneAndUpdate(
+      {
+        _id: candidate._id,
+        status: { $in: [P.CREATED, P.FAILED] },
+        $and: [
+          ...retryFilters.map((filter) => filter.$or
+            ? { $or: [{ nextReconciliationAt: { $exists: false } }, { nextReconciliationAt: { $lte: claimNow } }] }
+            : filter),
+          { $or: [{ reconciliationLockUntil: { $exists: false } }, { reconciliationLockUntil: { $lte: claimNow } }] },
+        ],
+      },
+      {
+        $inc: { reconciliationAttempts: 1 },
+        $set: { lastReconciliationAt: claimNow, reconciliationLockUntil: new Date(claimNow.getTime() + 120_000) },
+      },
+      { returnDocument: 'after' },
+    );
+    if (!p) continue;
+    out.checked += 1;
+    const attempt = p.reconciliationAttempts;
     try {
-      const { items } = await getGateway().fetchOrderPayments(p.gatewayOrderId);
+      if (!p.gatewayOrderId) {
+        const error = new Error('Payment record has no gateway order ID');
+        error.status = 400;
+        error.code = 'MISSING_GATEWAY_ORDER_ID';
+        throw error;
+      }
+      const response = await getGateway().fetchOrderPayments(p.gatewayOrderId);
+      if (!Array.isArray(response?.items)) throw new Error('Razorpay order-payments response did not contain an items array');
+      const { items } = response;
       const cap = items.find((i) => i.status === 'captured');
-      if (cap) { await finalizeCaptured(p, cap); out.confirmed += 1; }
-    } catch (e) { out.errors += 1; logger.warn('reconcile', p.gatewayOrderId, e.message); }
+      if (cap) {
+        await finalizeCaptured(p, cap);
+        out.confirmed += 1;
+        await Payment.updateOne({ _id: p._id }, {
+          $unset: { reconciliationLockUntil: 1, nextReconciliationAt: 1, reconciliationError: 1 },
+          $set: { reconciliationBlocked: false },
+        });
+      } else {
+        out.pending += 1;
+        const delayMinutes = Math.min(360, 5 * (2 ** Math.min(attempt - 1, 7)));
+        await Payment.updateOne(
+          { _id: p._id, status: { $in: [P.CREATED, P.FAILED] } },
+          {
+            $set: { nextReconciliationAt: new Date(Date.now() + delayMinutes * 60_000), reconciliationBlocked: false },
+            $unset: { reconciliationLockUntil: 1, reconciliationError: 1 },
+          },
+        );
+      }
+    } catch (error) {
+      out.errors += 1;
+      const details = paymentErrorContext(error);
+      const status = Number(error?.statusCode ?? error?.status ?? error?.response?.status);
+      const permanent = status >= 400 && status < 500 && ![408, 425, 429].includes(status);
+      const delayMinutes = Math.min(360, 5 * (2 ** Math.min(attempt - 1, 7)));
+      const safeSummary = `${details.errorCode || details.httpStatus || details.errorName || 'ERROR'}: ${details.description}`.slice(0, 300);
+      await Payment.updateOne(
+        { _id: p._id, status: { $in: [P.CREATED, P.FAILED] } },
+        {
+          $set: {
+            reconciliationBlocked: permanent,
+            reconciliationError: safeSummary,
+            ...(permanent ? {} : { nextReconciliationAt: new Date(Date.now() + delayMinutes * 60_000) }),
+          },
+          $unset: { reconciliationLockUntil: 1, ...(permanent ? { nextReconciliationAt: 1 } : {}) },
+        },
+      );
+      logger.warn('payment.reconciliation.failed', {
+        orderId: p.gatewayOrderId,
+        paymentId: p.gatewayPaymentId,
+        attempt,
+        retryBlocked: permanent,
+        ...details,
+      });
+    }
   }
   return out;
 }

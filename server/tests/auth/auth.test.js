@@ -188,6 +188,7 @@ describe('Forgot / reset password', () => {
     const known = await api().post('/api/v1/auth/forgot-password').send({ email: u.email });
     const unknown = await api().post('/api/v1/auth/forgot-password').send({ email: 'ghost@test.local' });
     expect(known.status).toBe(200); expect(unknown.status).toBe(200); expect(known.body).toEqual(unknown.body);
+    expect(known.body.data).toEqual({ accepted: true });
     const { emailOutbox } = await import('../../src/services/emailService.js');
     const mail = [...emailOutbox].reverse().find((e) => e.to === u.email && /Reset/.test(e.subject));
     const token = mail.html.match(/token=([a-f0-9]+)/)[1];

@@ -5,6 +5,23 @@ import ApiError from '../../../utils/ApiError.js';
 import { logPaymentGatewayFailure, logPaymentGatewayInitialization } from '../paymentDiagnostics.js';
 
 let client = null;
+export const RAZORPAY_REQUEST_TIMEOUT_MS = 10_000;
+
+export function preserveRazorpayNetworkError(error) {
+  if (error && typeof error === 'object' && !error.response) {
+    error.response = {
+      status: undefined,
+      data: {
+        error: {
+          code: error.code || 'NETWORK_ERROR',
+          description: error.message || 'Razorpay network request failed',
+        },
+      },
+    };
+  }
+  return error;
+}
+
 const sdk = () => {
   if (!env.razorpayConfigured) {
     logPaymentGatewayFailure('initialize', 'razorpay', new Error('Razorpay credentials are not configured'));
@@ -13,6 +30,11 @@ const sdk = () => {
   if (!client) {
     try {
       client = new Razorpay({ key_id: env.RAZORPAY_KEY_ID, key_secret: env.RAZORPAY_KEY_SECRET });
+      client.api.rq.defaults.timeout = RAZORPAY_REQUEST_TIMEOUT_MS;
+      client.api.rq.interceptors.response.use(
+        (response) => response,
+        (error) => Promise.reject(preserveRazorpayNetworkError(error)),
+      );
       logPaymentGatewayInitialization(env.RAZORPAY_KEY_ID.startsWith('rzp_live_') ? 'live' : 'test_or_unknown');
     } catch (error) {
       logPaymentGatewayFailure('initialize', 'razorpay', error);

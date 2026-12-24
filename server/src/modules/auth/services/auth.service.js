@@ -124,7 +124,7 @@ export async function forgotPassword({ email }, audience, req) {
     const link = `${base}/${rolePath === 'customer' ? '' : `${rolePath}/`}reset-password?token=${token}`;
     await sendMail({ to: user.email, ...resetPasswordEmail({ name: user.name, link, minutes: 30 }) });
   }
-  return { sent: true }; // identical response whether or not the email exists
+  return { accepted: true }; // identical response whether or not the account exists or delivery succeeds
 }
 
 export async function resetPassword({ token, password }) {
