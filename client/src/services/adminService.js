@@ -28,11 +28,11 @@ const crud = (resource) => ({
 });
 
 export const adminService = {
-  dashboard: () => adminApi.get("/admin/dashboard").then((r) => r.data.data),
+  dashboard: (config = {}) => adminApi.get("/admin/dashboard", config).then((r) => r.data.data),
 
   // Vendors
-  listVendors: (params) =>
-    adminApi.get("/admin/vendors", { params }).then((r) => r.data),
+  listVendors: (params, config = {}) =>
+    adminApi.get("/admin/vendors", { params, ...config }).then((r) => r.data),
   getVendor: (id) =>
     adminApi.get(`/admin/vendors/${id}`).then((r) => r.data.data),
   getVendorKycDocument: (vendorId, docId) =>
@@ -67,8 +67,8 @@ export const adminService = {
       .then((r) => r.data.data),
 
   // Hotels
-  listHotels: (params) =>
-    adminApi.get("/admin/hotels", { params }).then((r) => r.data),
+  listHotels: (params, config = {}) =>
+    adminApi.get("/admin/hotels", { params, ...config }).then((r) => r.data),
   getHotel: (id) =>
     adminApi.get(`/admin/hotels/${id}`).then((r) => r.data.data),
   approveHotel: (id) =>
@@ -109,8 +109,8 @@ export const adminService = {
     adminApi.post(`/admin/customers/${id}/unblock`).then((r) => r.data.data),
 
   // Bookings
-  listBookings: (params) =>
-    adminApi.get("/admin/bookings", { params }).then((r) => r.data),
+  listBookings: (params, config = {}) =>
+    adminApi.get("/admin/bookings", { params, ...config }).then((r) => r.data),
   getBooking: (id) =>
     adminApi.get(`/admin/bookings/${id}`).then((r) => r.data.data),
   cancelBooking: (id, payload) =>
@@ -127,8 +127,8 @@ export const adminService = {
       .then((r) => r.data.data),
 
   // Payments & Refunds
-  listPayments: (params) =>
-    adminApi.get("/admin/payments", { params }).then((r) => r.data),
+  listPayments: (params, config = {}) =>
+    adminApi.get("/admin/payments", { params, ...config }).then((r) => r.data),
   reconcilePayments: () =>
     adminApi.post("/admin/payments/reconcile").then((r) => r.data.data),
   listRefunds: (params) =>
@@ -163,8 +163,8 @@ export const adminService = {
       .then((r) => r.data),
 
   // Reports
-  getReport: (type, params) =>
-    adminApi.get(`/admin/reports/${type}`, { params }).then((r) => r.data.data),
+  getReport: (type, params, config = {}) =>
+    adminApi.get(`/admin/reports/${type}`, { params, ...config }).then((r) => r.data.data),
   downloadReportCsv: (type, params) =>
     adminApi.get(`/admin/reports/${type}`, {
       params: { ...params, format: "csv" },
@@ -232,8 +232,8 @@ export const adminService = {
     adminApi
       .patch("/admin/finance/commission", { percent })
       .then((r) => r.data.data),
-  listAuditLogs: (params) =>
-    adminApi.get("/admin/audit-logs", { params }).then((r) => r.data),
+  listAuditLogs: (params, config = {}) =>
+    adminApi.get("/admin/audit-logs", { params, ...config }).then((r) => r.data),
   listPermissions: () =>
     adminApi.get("/admin/permissions").then((r) => r.data.data),
   listAdmins: (params) =>

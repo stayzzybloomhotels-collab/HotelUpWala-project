@@ -25,6 +25,7 @@ const schema = new mongoose.Schema(
 );
 schema.index({ vendorId: 1, entryKey: 1 }, { unique: true });
 schema.index({ vendorId: 1, createdAt: -1 });
+schema.index({ vendorId: 1, type: 1, createdAt: -1 });
 schema.index({ bookingId: 1 });
 
 const blocked = [

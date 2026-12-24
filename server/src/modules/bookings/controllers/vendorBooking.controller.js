@@ -186,19 +186,28 @@ export const dashboard = asyncHandler(async (req, res) => {
     ...(hotelId ? { hotelId } : req.user.role === ROLES.VENDOR_STAFF ? { hotelId: { $in: req.user.assignedHotels || [] } } : {}),
   };
   const bookingRange = rangeFilter(from, to);
-  const propertyBookingIds = hotelId
-    ? await Booking.find({ vendorId, hotelId }).select('_id').lean()
-    : [];
-  const ledgerScope = hotelId
-    ? { bookingId: { $in: propertyBookingIds.map((booking) => booking._id) } }
-    : {};
   const ledgerRange = from || to
     ? { createdAt: { ...(from && { $gte: parseDateOnly(from) }), ...(to && { $lt: addDays(parseDateOnly(to), 1) }) } }
     : { createdAt: { $gte: monthStart, $lt: nextMonth } };
-  const [properties, activeProperties, pendingProperties, totalRoomTypes, roomCapacity, todayReservations, totalBookings, checkIns, checkOuts, pending, avail, recent, monthly, cancelReq, performance] = await Promise.all([
-    Hotel.countDocuments({ ...scope, deletedAt: null }),
-    Hotel.countDocuments({ ...scope, deletedAt: null, isActive: true, approvalStatus: 'approved' }),
-    Hotel.countDocuments({ ...scope, deletedAt: null, approvalStatus: 'pending' }),
+  const monthlyLedgerPipeline = [
+    { $match: { vendorId, type: 'booking_credit', ...ledgerRange } },
+    ...(hotelId ? [
+      { $lookup: { from: Booking.collection.name, localField: 'bookingId', foreignField: '_id', as: 'booking' } },
+      { $unwind: '$booking' },
+      { $match: { 'booking.hotelId': hotelId } },
+    ] : []),
+    { $group: { _id: null, gross: { $sum: '$grossAmount' }, commission: { $sum: '$commissionAmount' }, net: { $sum: '$pendingDelta' }, bookings: { $sum: 1 } } },
+  ];
+  const [propertyStats, totalRoomTypes, roomCapacity, todayReservations, totalBookings, checkIns, checkOuts, pending, avail, recent, monthly, cancelReq, performance] = await Promise.all([
+    Hotel.aggregate([
+      { $match: { ...scope, deletedAt: null } },
+      { $group: {
+        _id: null,
+        total: { $sum: 1 },
+        active: { $sum: { $cond: [{ $and: [{ $eq: ['$isActive', true] }, { $eq: ['$approvalStatus', 'approved'] }] }, 1, 0] } },
+        pending: { $sum: { $cond: [{ $eq: ['$approvalStatus', 'pending'] }, 1, 0] } },
+      } },
+    ]),
     Room.countDocuments({ ...scope, deletedAt: null }),
     Room.aggregate([{ $match: { ...scope, deletedAt: null } }, { $group: { _id: null, rooms: { $sum: '$totalRooms' } } }]),
     Booking.countDocuments({ ...scope, createdAt: { $gte: today, $lt: tomorrow }, bookingStatus: { $in: PAID_STATES } }),
@@ -208,12 +217,15 @@ export const dashboard = asyncHandler(async (req, res) => {
     Booking.countDocuments({ ...scope, bookingStatus: 'pending', ...bookingRange }),
     RoomInventory.aggregate([{ $match: { ...scope, date: today, status: 'open' } }, { $group: { _id: null, available: { $sum: '$availableRooms' }, booked: { $sum: '$bookedRooms' }, total: { $sum: '$totalRooms' } } }]),
     Booking.find({ ...scope, bookingStatus: { $nin: ['payment_pending', 'failed', 'expired'] }, ...bookingRange }).sort({ createdAt: -1 }).limit(5).lean(),
-    VendorLedger.aggregate([{ $match: { vendorId, type: 'booking_credit', ...ledgerScope, ...ledgerRange } }, { $group: { _id: null, gross: { $sum: '$grossAmount' }, commission: { $sum: '$commissionAmount' }, net: { $sum: '$pendingDelta' }, bookings: { $sum: 1 } } }]),
+    VendorLedger.aggregate(monthlyLedgerPipeline),
     Booking.countDocuments({ ...scope, 'cancellationRequest.status': 'requested', ...bookingRange }),
     propertyPerformance(vendorId, hotelId, bookingRange, req.user.role === ROLES.VENDOR_STAFF ? req.user.assignedHotels : undefined),
   ]);
   ok(res, {
-    totalProperties: properties, activeProperties, pendingProperties, totalRoomTypes, totalRooms: roomCapacity[0]?.rooms ?? 0, todaysReservations: todayReservations, totalBookings, todaysCheckIns: checkIns, todaysCheckOuts: checkOuts, pendingBookings: pending, cancellationRequests: cancelReq,
+    totalProperties: propertyStats[0]?.total ?? 0,
+    activeProperties: propertyStats[0]?.active ?? 0,
+    pendingProperties: propertyStats[0]?.pending ?? 0,
+    totalRoomTypes, totalRooms: roomCapacity[0]?.rooms ?? 0, todaysReservations: todayReservations, totalBookings, todaysCheckIns: checkIns, todaysCheckOuts: checkOuts, pendingBookings: pending, cancellationRequests: cancelReq,
     availableRoomsToday: avail[0]?.available ?? 0, totalRoomsToday: avail[0]?.total ?? 0,
     occupancyRate: avail[0]?.total ? round2((avail[0].booked / avail[0].total) * 100) : null,
     monthlyRevenue: { month: from || monthStart.toISOString().slice(0, 7), bookings: monthly[0]?.bookings ?? 0, grossBookingValue: round2(monthly[0]?.gross ?? 0), platformCommission: round2(monthly[0]?.commission ?? 0), netEarnings: round2(monthly[0]?.net ?? 0) },
@@ -237,49 +249,76 @@ export const analytics = asyncHandler(async (req, res) => {
   const inventoryRange = from || to
     ? { date: { ...(from && { $gte: parseDateOnly(from) }), ...(to && { $lte: parseDateOnly(to) }) } }
     : {};
-  const [bookings, inventory, propertyPerformanceData] = await Promise.all([
-    Booking.find({
-      ...scope,
-      bookingStatus: { $nin: ['payment_pending', 'failed', 'expired'] },
-      ...bookingRange,
-    }).lean(),
+  const [bookingStats, inventory, propertyPerformanceData] = await Promise.all([
+    Booking.aggregate([
+      { $match: { ...scope, bookingStatus: { $nin: ['payment_pending', 'failed', 'expired'] }, ...bookingRange } },
+      { $facet: {
+        totals: [
+          { $group: {
+            _id: null,
+            bookings: { $sum: 1 },
+            cancellations: { $sum: { $cond: [{ $eq: ['$bookingStatus', 'cancelled'] }, 1, 0] } },
+            paidBookings: { $sum: { $cond: [{ $in: ['$bookingStatus', PAID_STATES] }, 1, 0] } },
+            grossRevenue: { $sum: { $cond: [{ $in: ['$bookingStatus', PAID_STATES] }, { $ifNull: ['$totalAmount', 0] }, 0] } },
+            roomRevenue: { $sum: { $cond: [
+              { $in: ['$bookingStatus', PAID_STATES] },
+              { $add: [{ $ifNull: ['$priceSnapshot.roomCharges', 0] }, { $ifNull: ['$priceSnapshot.extraGuestCharges', 0] }] },
+              0,
+            ] } },
+            occupiedRoomNights: { $sum: { $cond: [
+              { $in: ['$bookingStatus', PAID_STATES] },
+              { $multiply: [{ $ifNull: ['$nights', 0] }, { $ifNull: ['$roomQuantity', 1] }] },
+              0,
+            ] } },
+          } },
+        ],
+        monthly: [
+          { $match: { bookingStatus: { $in: PAID_STATES } } },
+          { $group: {
+            _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+            bookings: { $sum: 1 },
+            revenue: { $sum: { $ifNull: ['$totalAmount', 0] } },
+          } },
+          { $sort: { _id: 1 } },
+        ],
+      } },
+    ]),
     RoomInventory.aggregate([
       { $match: { ...scope, ...inventoryRange } },
       { $group: { _id: null, totalRooms: { $sum: '$totalRooms' }, bookedRooms: { $sum: '$bookedRooms' } } },
     ]),
     propertyPerformance(vendorId, hotelId, bookingRange, req.user.role === ROLES.VENDOR_STAFF ? req.user.assignedHotels : undefined),
   ]);
-  const paid = bookings.filter((b) => PAID_STATES.includes(b.bookingStatus));
-  const cancelled = bookings.filter((b) => b.bookingStatus === 'cancelled');
-  const roomRevenue = paid.reduce((sum, b) => sum + (b.priceSnapshot?.roomCharges || 0) + (b.priceSnapshot?.extraGuestCharges || 0), 0);
-  const occupiedRoomNights = paid.reduce((sum, b) => sum + (b.nights || 0) * (b.roomQuantity || 1), 0);
-  const grossRevenue = paid.reduce((sum, b) => sum + (b.totalAmount || 0), 0);
+  const totals = bookingStats[0]?.totals[0] || {};
+  const monthlyTrend = (bookingStats[0]?.monthly || []).map((row) => ({
+    month: row._id || 'unknown',
+    bookings: row.bookings,
+    revenue: round2(row.revenue),
+  }));
+  const bookings = totals.bookings || 0;
+  const cancellations = totals.cancellations || 0;
+  const paidBookings = totals.paidBookings || 0;
+  const roomRevenue = round2(totals.roomRevenue || 0);
+  const occupiedRoomNights = totals.occupiedRoomNights || 0;
+  const grossRevenue = round2(totals.grossRevenue || 0);
   const adr = occupiedRoomNights ? round2(roomRevenue / occupiedRoomNights) : 0;
   const availableRoomNights = inventory[0]?.totalRooms || 0;
   const revpar = availableRoomNights ? round2(roomRevenue / availableRoomNights) : 0;
-  const cancellationRate = bookings.length ? round2((cancelled.length / bookings.length) * 100) : 0;
-  const monthlyMap = new Map();
-  paid.forEach((b) => {
-    const month = b.createdAt?.toISOString().slice(0, 7) || 'unknown';
-    const current = monthlyMap.get(month) || { month, bookings: 0, revenue: 0 };
-    current.bookings += 1;
-    current.revenue = round2(current.revenue + (b.totalAmount || 0));
-    monthlyMap.set(month, current);
-  });
+  const cancellationRate = bookings ? round2((cancellations / bookings) * 100) : 0;
   ok(res, {
     period: { from: from || null, to: to || null },
     totals: {
-      bookings: paid.length,
-      cancellations: cancelled.length,
-      grossRevenue: round2(grossRevenue),
-      roomRevenue: round2(roomRevenue),
+      bookings: paidBookings,
+      cancellations,
+      grossRevenue,
+      roomRevenue,
       occupiedRoomNights,
       availableRoomNights,
       adr,
       revpar,
       cancellationRate,
     },
-    monthlyTrend: [...monthlyMap.values()].sort((a, b) => a.month.localeCompare(b.month)),
+    monthlyTrend,
     bookingSources: null,
     propertyPerformance: propertyPerformanceData,
   });

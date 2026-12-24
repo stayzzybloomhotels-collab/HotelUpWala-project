@@ -145,11 +145,12 @@ export async function findPublicHotel(idOrSlug) {
 export async function getHotelDetails(idOrSlug, q) {
   const h = await findPublicHotel(idOrSlug);
   const stay = await parseStay(q);
-  const vendor = await Vendor.findById(h.vendorId).select('businessName businessAddress rating about logo').lean();
-  const rooms = await Room.find({ hotelId: h._id, active: true, deletedAt: null }).populate('amenities', 'name slug icon').sort({ basePrice: 1 }).lean();
+  const [vendor, rooms] = await Promise.all([
+    Vendor.findById(h.vendorId).select('businessName businessAddress rating about logo').lean(),
+    Room.find({ hotelId: h._id, active: true, deletedAt: null }).populate('amenities', 'name slug icon').sort({ basePrice: 1 }).lean(),
+  ]);
   const nights = stay ? eachNight(stay.ci, stay.co) : null;
-  const out = [];
-  for (const r of rooms) {
+  const out = await Promise.all(rooms.map(async (r) => {
     const base = {
       id: r._id, roomName: r.roomName, roomDescription: r.roomDescription, bedType: r.bedType, roomSize: r.roomSize, maxAdults: r.maxAdults, maxChildren: r.maxChildren, maxGuests: r.maxGuests,
       baseOccupancy: r.baseOccupancy, mealPlan: r.mealPlan, amenities: r.amenities?.map((a) => a.name), images: r.images?.map((i) => i.url), basePrice: r.basePrice, compareAtPrice: r.compareAtPrice, extraGuestPrice: r.extraGuestPrice,
@@ -164,8 +165,8 @@ export async function getHotelDetails(idOrSlug, q) {
         nights: nights.length, pricePerNight: roomCharges ? round2(roomCharges / q.rooms / nights.length) : null, roomChargesForStay: roomCharges,
       });
     }
-    out.push(base);
-  }
+    return base;
+  }));
   // Explicit whitelist: nothing internal (contact details, review flags, vendor ids, seed markers) can leak by accident.
   return {
     id: h._id, slug: h.slug, hotelName: h.hotelName, description: h.description, highlights: h.highlights, category: h.category, propertyType: h.propertyType,

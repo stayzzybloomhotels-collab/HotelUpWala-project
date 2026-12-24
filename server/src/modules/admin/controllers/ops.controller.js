@@ -19,20 +19,72 @@ const PAID = ['confirmed', 'pending', 'completed'];
 const sum = async (Model, match, field) => round2((await Model.aggregate([{ $match: match }, { $group: { _id: null, t: { $sum: `$${field}` } } }]))[0]?.t || 0);
 
 export const dashboard = asyncHandler(async (_req, res) => {
-  const [customers, vendors, approvedVendors, pendingVendors, hotels, pendingHotels, active, bookings, revenue, commissionGross, commissionReversed, refundsDone, refundsPending, pend] = await Promise.all([
-    User.countDocuments({ role: 'customer' }), Vendor.countDocuments({}), Vendor.countDocuments({ approvalStatus: VS.APPROVED }), Vendor.countDocuments({ approvalStatus: { $in: [VS.PENDING, VS.UNDER_REVIEW] } }),
-    Hotel.countDocuments({ deletedAt: null }), Hotel.countDocuments({ approvalStatus: 'pending', deletedAt: null }), Hotel.countDocuments(Hotel.publicFilter()),
-    Booking.countDocuments({ bookingStatus: { $in: [...PAID, 'cancelled', 'refund_pending', 'refunded'] }, paymentStatus: { $ne: 'unpaid' } }),
-    sum(Booking, { bookingStatus: { $in: PAID } }, 'totalAmount'), sum(Commission, {}, 'amount'), sum(Commission, {}, 'reversedAmount'),
-    Refund.aggregate([{ $match: { status: 'processed' } }, { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } }]),
-    Refund.aggregate([{ $match: { status: { $in: ['pending', 'processing', 'failed'] } } }, { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } }]),
-    Payout.aggregate([{ $match: { status: { $in: ['requested', 'approved'] } } }, { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } }]),
+  const [customers, vendorStats, hotelStats, bookingStats, commissionStats, refundStats, payoutStats] = await Promise.all([
+    User.countDocuments({ role: 'customer' }),
+    Vendor.aggregate([{ $group: {
+      _id: null,
+      total: { $sum: 1 },
+      approved: { $sum: { $cond: [{ $eq: ['$approvalStatus', VS.APPROVED] }, 1, 0] } },
+      pending: { $sum: { $cond: [{ $in: ['$approvalStatus', [VS.PENDING, VS.UNDER_REVIEW]] }, 1, 0] } },
+    } }]),
+    Hotel.aggregate([
+      { $match: { deletedAt: null } },
+      { $group: {
+        _id: null,
+        total: { $sum: 1 },
+        pending: { $sum: { $cond: [{ $eq: ['$approvalStatus', 'pending'] }, 1, 0] } },
+        active: { $sum: { $cond: [{ $and: [
+          { $eq: ['$approvalStatus', 'approved'] },
+          { $eq: ['$isActive', true] },
+          { $eq: ['$vendorActive', true] },
+          { $ne: [{ $ifNull: ['$publiclyVisible', true] }, false] },
+        ] }, 1, 0] } },
+      } },
+    ]),
+    Booking.aggregate([
+      { $match: { bookingStatus: { $in: [...PAID, 'cancelled', 'refund_pending', 'refunded'] } } },
+      { $facet: {
+      bookings: [
+        { $match: { bookingStatus: { $in: [...PAID, 'cancelled', 'refund_pending', 'refunded'] }, paymentStatus: { $ne: 'unpaid' } } },
+        { $count: 'count' },
+      ],
+      revenue: [
+        { $match: { bookingStatus: { $in: PAID } } },
+        { $group: { _id: null, amount: { $sum: '$totalAmount' } } },
+      ],
+      } },
+    ]),
+    Commission.aggregate([{ $group: {
+      _id: null,
+      gross: { $sum: '$amount' },
+      reversed: { $sum: '$reversedAmount' },
+    } }]),
+    Refund.aggregate([
+      { $match: { status: { $in: ['processed', 'pending', 'processing', 'failed'] } } },
+      { $group: { _id: '$status', amount: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
+    Payout.aggregate([
+      { $match: { status: { $in: ['requested', 'approved'] } } },
+      { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
   ]);
+  const vendors = vendorStats[0] || {};
+  const hotels = hotelStats[0] || {};
+  const bookings = bookingStats[0]?.bookings[0]?.count || 0;
+  const revenue = bookingStats[0]?.revenue[0]?.amount || 0;
+  const refundsDone = refundStats.find((refund) => refund._id === 'processed') || {};
+  const refundsPending = refundStats
+    .filter((refund) => ['pending', 'processing', 'failed'].includes(refund._id))
+    .reduce((totals, refund) => ({
+      amount: totals.amount + refund.amount,
+      count: totals.count + refund.count,
+    }), { amount: 0, count: 0 });
+  const pend = payoutStats[0] || {};
   ok(res, {
-    totalCustomers: customers, totalVendors: vendors, approvedVendors, pendingVendors, totalHotels: hotels, pendingHotelApprovals: pendingHotels, activeProperties: active, totalBookings: bookings,
-    totalRevenue: revenue, platformCommission: round2(commissionGross - commissionReversed),
-    refunds: { processedCount: refundsDone[0]?.count || 0, processedAmount: round2(refundsDone[0]?.amount || 0), outstandingCount: refundsPending[0]?.count || 0, outstandingAmount: round2(refundsPending[0]?.amount || 0) },
-    pendingPayouts: { count: pend[0]?.count || 0, amount: round2(pend[0]?.amount || 0) },
+    totalCustomers: customers, totalVendors: vendors.total || 0, approvedVendors: vendors.approved || 0, pendingVendors: vendors.pending || 0, totalHotels: hotels.total || 0, pendingHotelApprovals: hotels.pending || 0, activeProperties: hotels.active || 0, totalBookings: bookings,
+    totalRevenue: round2(revenue), platformCommission: round2((commissionStats[0]?.gross || 0) - (commissionStats[0]?.reversed || 0)),
+    refunds: { processedCount: refundsDone.count || 0, processedAmount: round2(refundsDone.amount || 0), outstandingCount: refundsPending.count || 0, outstandingAmount: round2(refundsPending.amount || 0) },
+    pendingPayouts: { count: pend.count || 0, amount: round2(pend.amount || 0) },
   });
 });
 

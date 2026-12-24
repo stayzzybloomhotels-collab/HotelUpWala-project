@@ -45,7 +45,12 @@ export async function releaseSettlement(booking, { session } = {}) {
 }
 
 export async function getBalances(vendorId, bookingFilter = {}) {
-  const [a] = await VendorLedger.aggregate([{ $match: { vendorId, ...bookingFilter } }, { $group: { _id: null, pending: { $sum: '$pendingDelta' }, available: { $sum: '$availableDelta' }, paid: { $sum: '$paidDelta' }, gross: { $sum: { $cond: [{ $eq: ['$type', 'booking_credit'] }, '$grossAmount', 0] } }, commission: { $sum: '$commissionAmount' } } }]);
+  const { hotelIds, ...ledgerFilter } = bookingFilter;
+  const [a] = await VendorLedger.aggregate([
+    { $match: { vendorId, ...ledgerFilter } },
+    ...ledgerHotelScopeStages(hotelIds),
+    { $group: { _id: null, pending: { $sum: '$pendingDelta' }, available: { $sum: '$availableDelta' }, paid: { $sum: '$paidDelta' }, gross: { $sum: { $cond: [{ $eq: ['$type', 'booking_credit'] }, '$grossAmount', 0] } }, commission: { $sum: '$commissionAmount' } } },
+  ]);
   const inFlight = Object.keys(bookingFilter).length
     ? []
     : await Payout.aggregate([{ $match: { vendorId, status: { $in: ['requested', 'approved'] } } }, { $group: { _id: null, amount: { $sum: '$amount' } } }]);
@@ -55,6 +60,15 @@ export async function getBalances(vendorId, bookingFilter = {}) {
     totalNetEarnings: round2(pendingSettlement + availableBalance + payoutsInProcess + paidOut),
     grossBookingValue: round2(a?.gross || 0), platformCommission: round2(a?.commission || 0),
   };
+}
+
+export function ledgerHotelScopeStages(hotelIds) {
+  if (!hotelIds) return [];
+  return [
+    { $lookup: { from: Booking.collection.name, localField: 'bookingId', foreignField: '_id', as: 'booking' } },
+    { $unwind: '$booking' },
+    { $match: { 'booking.hotelId': { $in: hotelIds } } },
+  ];
 }
 
 /** Serialises balance-changing operations per vendor (payout requests) with an expiring lock on the vendor document. */

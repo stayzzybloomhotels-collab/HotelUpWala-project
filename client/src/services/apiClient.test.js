@@ -5,6 +5,7 @@ import {
   getAccessToken,
   refreshAudienceSession,
   setAccessToken,
+  setSessionExpiredHandler,
 } from './apiClient.js';
 import { adminService } from './adminService.js';
 
@@ -15,6 +16,9 @@ describe('refreshAudienceSession', () => {
     setAccessToken('admin', null);
     setAccessToken('vendor', null);
     setAccessToken('customer', null);
+    setSessionExpiredHandler('admin', null);
+    setSessionExpiredHandler('vendor', null);
+    setSessionExpiredHandler('customer', null);
     adminApi.defaults.adapter = originalAdapter;
     vi.restoreAllMocks();
   });
@@ -39,6 +43,34 @@ describe('refreshAudienceSession', () => {
       response.data.data,
     ]);
     expect(getAccessToken('admin')).toBe('fresh-admin-token');
+  });
+
+  it('preserves the session when refresh fails from a network timeout', async () => {
+    const handler = vi.fn();
+    const timeoutError = Object.assign(new Error('timeout of 25000ms exceeded'), {
+      code: 'ECONNABORTED',
+    });
+    setAccessToken('vendor', 'existing-vendor-token');
+    setSessionExpiredHandler('vendor', handler);
+    vi.spyOn(axios, 'post').mockRejectedValue(timeoutError);
+
+    await expect(refreshAudienceSession('vendor')).rejects.toMatchObject({
+      message: 'This request is taking longer than expected. Please try again.',
+    });
+
+    expect(getAccessToken('vendor')).toBe('existing-vendor-token');
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('replaces raw Axios timeout text with a retryable message', async () => {
+    adminApi.defaults.adapter = vi.fn().mockRejectedValue(Object.assign(
+      new Error('timeout of 25000ms exceeded'),
+      { code: 'ECONNABORTED' }
+    ));
+
+    await expect(adminApi.get('/admin/dashboard')).rejects.toMatchObject({
+      message: 'This request is taking longer than expected. Please try again.',
+    });
   });
 
   it('attaches the admin bearer token to every hotel moderation request', async () => {

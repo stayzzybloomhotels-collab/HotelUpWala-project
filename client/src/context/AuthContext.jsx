@@ -15,6 +15,7 @@ const emptyAudience = () => ({
   vendor: null,
   initialized: false,
   loading: false,
+  error: '',
 });
 
 export function AuthProvider({ children }) {
@@ -55,7 +56,7 @@ export function AuthProvider({ children }) {
           shouldSkip = true;
           return prev;
         }
-        return { ...prev, [audience]: { ...prev[audience], loading: true } };
+        return { ...prev, [audience]: { ...prev[audience], loading: true, error: '' } };
       });
       if (shouldSkip) return null;
 
@@ -75,15 +76,17 @@ export function AuthProvider({ children }) {
           vendor: data?.vendor || null,
           initialized: true,
           loading: false,
+          error: '',
         });
         return data;
-      } catch {
-        setAccessToken(audience, null);
+      } catch (error) {
+        const expired = error.response?.status === 401;
+        if (expired) setAccessToken(audience, null);
         updateAudience(audience, {
-          user: null,
-          vendor: null,
+          ...(expired ? { user: null, vendor: null } : {}),
           initialized: true,
           loading: false,
+          error: expired ? '' : 'We could not verify your session. Check your connection and try again.',
         });
         return null;
       }
@@ -99,6 +102,7 @@ export function AuthProvider({ children }) {
           user: data?.user || null,
           vendor: data?.vendor || null,
           initialized: true,
+          error: '',
         });
         return data;
       } catch {
@@ -117,6 +121,7 @@ export function AuthProvider({ children }) {
         vendor: data.vendor || null,
         initialized: true,
         loading: false,
+        error: '',
       });
       return data;
     },
@@ -136,6 +141,7 @@ export function AuthProvider({ children }) {
         vendor: null,
         initialized: true,
         loading: false,
+        error: '',
       });
     },
     [updateAudience]
@@ -154,6 +160,7 @@ export function AuthProvider({ children }) {
         vendor: null,
         initialized: true,
         loading: false,
+        error: '',
       });
     },
     [updateAudience]
@@ -183,6 +190,7 @@ export function useAuth(audience) {
     vendor: s.vendor,
     initialized: s.initialized,
     loading: s.loading,
+    error: s.error,
     isAuthenticated: Boolean(s.user),
     ensureSession: (force) => ctx.ensureSession(audience, force),
     refreshMe: () => ctx.refreshMe(audience),

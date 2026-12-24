@@ -1,6 +1,7 @@
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { extractError } from '../../utils/format.js';
 
 export function rowsFrom(result) {
   if (Array.isArray(result)) return result;
@@ -21,19 +22,26 @@ export function useRemote(loader, dependencies = []) {
   // and avoids state updates after the page has been left.
   const latestRequest = useRef(0);
   const mounted = useRef(true);
+  const activeController = useRef(null);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+      activeController.current?.abort();
+    };
   }, []);
   const load = useCallback(async () => {
+    activeController.current?.abort();
+    const controller = new AbortController();
+    activeController.current = controller;
     const requestId = ++latestRequest.current;
     const isCurrent = () => mounted.current && requestId === latestRequest.current;
     setState((current) => ({ ...current, loading: true, error: '' }));
     try {
-      const data = await loader();
+      const data = await loader({ signal: controller.signal });
       if (isCurrent()) setState({ loading: false, error: '', data });
     } catch (error) {
-      if (isCurrent()) setState({ loading: false, error: error?.response?.data?.error?.message || error?.message || 'Unable to load this information.', data: null });
+      if (isCurrent()) setState({ loading: false, error: extractError(error, 'Unable to load this information.'), data: null });
     }
   // The caller supplies stable scalar dependencies for each request.
   // eslint-disable-next-line react-hooks/exhaustive-deps

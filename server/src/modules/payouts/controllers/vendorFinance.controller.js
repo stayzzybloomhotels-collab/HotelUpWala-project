@@ -1,7 +1,7 @@
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ok, created, paginated } from '../../../utils/response.js';
-import { VendorLedger, Payout, Hotel, Booking } from '../../../models/index.js';
-import { getBalances } from '../services/ledger.service.js';
+import { VendorLedger, Payout, Hotel } from '../../../models/index.js';
+import { getBalances, ledgerHotelScopeStages } from '../services/ledger.service.js';
 import * as payouts from '../services/payout.service.js';
 import { parseDateOnly, addDays } from '../../../utils/dates.js';
 import { toCsv, sendCsv } from '../../../utils/csv.js';
@@ -17,14 +17,12 @@ async function bookingScope(req) {
   const { hotelId } = req.valid.query;
   if (!hotelId && req.user.role !== ROLES.VENDOR_STAFF) return {};
   if (hotelId && !vendorOwnsHotel(req, hotelId)) throw ApiError.forbidden('This staff account is not assigned to this property', 'PROPERTY_ACCESS_DENIED');
-  if (hotelId && !(await Hotel.exists({ _id: hotelId, vendorId: req.vendor._id, deletedAt: null }))) {
-    throw ApiError.notFound('Hotel not found', 'HOTEL_NOT_FOUND');
+  if (hotelId) {
+    const hotel = await Hotel.exists({ _id: hotelId, vendorId: req.vendor._id, deletedAt: null });
+    if (!hotel) throw ApiError.notFound('Hotel not found', 'HOTEL_NOT_FOUND');
+    return { hotelIds: [hotel._id] };
   }
-  const ids = await Booking.find({
-    vendorId: req.vendor._id,
-    ...(hotelId ? { hotelId } : { hotelId: { $in: req.user.assignedHotels || [] } }),
-  }).select('_id').lean();
-  return { bookingId: { $in: ids.map((b) => b._id) } };
+  return { hotelIds: req.user.assignedHotels || [] };
 }
 
 /** Everything below is derived from the vendor's own ledger (vendor id from the token). */
@@ -32,8 +30,26 @@ export const summary = asyncHandler(async (req, res) => ok(res, await getBalance
 
 export const transactions = asyncHandler(async (req, res) => {
   const { page, limit, type, from, to } = req.valid.query;
-  const f = { vendorId: req.vendor._id, ...(type && { type }), ...dateFilter(from, to), ...(await bookingScope(req)) };
-  const [items, total] = await Promise.all([VendorLedger.find(f).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(), VendorLedger.countDocuments(f)]);
+  const scope = await bookingScope(req);
+  const f = { vendorId: req.vendor._id, ...(type && { type }), ...dateFilter(from, to) };
+  let items; let total;
+  if (scope.hotelIds) {
+    const [result] = await VendorLedger.aggregate([
+      { $match: f },
+      ...ledgerHotelScopeStages(scope.hotelIds),
+      { $facet: {
+        items: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit }],
+        total: [{ $count: 'count' }],
+      } },
+    ]);
+    items = result?.items || [];
+    total = result?.total[0]?.count || 0;
+  } else {
+    [items, total] = await Promise.all([
+      VendorLedger.find(f).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+      VendorLedger.countDocuments(f),
+    ]);
+  }
   paginated(res, items, { page, limit, total });
 });
 
@@ -54,8 +70,20 @@ export const cancelPayout = asyncHandler(async (req, res) => ok(res, await payou
 export const statement = asyncHandler(async (req, res) => {
   const { from, to, format } = req.valid.query;
   const scope = await bookingScope(req);
-  const prior = from ? await VendorLedger.aggregate([{ $match: { vendorId: req.vendor._id, ...scope, createdAt: { $lt: parseDateOnly(from) } } }, { $group: { _id: null, a: { $sum: '$availableDelta' } } }]) : [];
-  const entries = await VendorLedger.find({ vendorId: req.vendor._id, ...scope, ...dateFilter(from, to) }).sort({ createdAt: 1, _id: 1 }).limit(20000).lean();
+  const prior = from ? await VendorLedger.aggregate([
+    { $match: { vendorId: req.vendor._id, createdAt: { $lt: parseDateOnly(from) } } },
+    ...ledgerHotelScopeStages(scope.hotelIds),
+    { $group: { _id: null, a: { $sum: '$availableDelta' } } },
+  ]) : [];
+  const filter = { vendorId: req.vendor._id, ...dateFilter(from, to) };
+  const entries = scope.hotelIds
+    ? await VendorLedger.aggregate([
+      { $match: filter },
+      ...ledgerHotelScopeStages(scope.hotelIds),
+      { $sort: { createdAt: 1, _id: 1 } },
+      { $limit: 20000 },
+    ])
+    : await VendorLedger.find(filter).sort({ createdAt: 1, _id: 1 }).limit(20000).lean();
   let running = round2(prior[0]?.a || 0); const opening = running;
   const rows = entries.map((e) => { running = round2(running + e.availableDelta); return { date: e.createdAt, type: e.type, description: e.description, pendingChange: e.pendingDelta, availableChange: e.availableDelta, paidOut: e.paidDelta, gross: e.grossAmount, commission: e.commissionAmount, availableBalance: running }; });
   if (format === 'csv') {

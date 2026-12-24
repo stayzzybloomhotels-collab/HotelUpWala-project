@@ -13,7 +13,7 @@ import { getHomepageSectionLayout, mergeHomepageHotels } from '../utils/homepage
 import HotelCard from '../../components/ui/HotelCard.jsx';
 import HotelSearchForm from '../../components/ui/HotelSearchForm.jsx';
 import ErrorState from '../../components/ui/ErrorState.jsx';
-import { PageLoader } from '../../components/ui/LoadingState.jsx';
+import { CardSkeletonGrid, PageLoader } from '../../components/ui/LoadingState.jsx';
 import { partitionOffers } from '../utils/offers.js';
 
 const TRUST_STRIP_ITEMS = [
@@ -341,9 +341,6 @@ export default function HomePage() {
     destinationDragRef.current.moved = false;
   };
 
-  if (loading) return <PageLoader message="Finding your next favourite stay..." />;
-  if (error) return <section className="wrap page-section"><ErrorState message={error} onRetry={loadHome} /></section>;
-
   const sectionContent = {
     hero: (
       <section
@@ -428,7 +425,7 @@ export default function HomePage() {
       </section>
     ),
 
-    destinations: destinations.length > 0 && (
+    destinations: (destinations.length > 0 || loading) && (
       <section className="page-section huw-section wrap" aria-labelledby="destinations-heading">
         <div className="section-heading section-heading-centered">
           <div>
@@ -473,7 +470,9 @@ export default function HomePage() {
             onClickCapture={handleDestinationClickCapture}
             onDragStart={(event) => event.preventDefault()}
           >
-            {destinations.map((destination) => {
+            {loading && destinations.length === 0 ? (
+              <PageLoader message="Loading destinations..." />
+            ) : destinations.map((destination) => {
               const image = customerImageUrl(destination.image);
               const hotelCount = Number(destination.hotels);
               const hasHotelCount = destination.hotels !== undefined
@@ -500,7 +499,7 @@ export default function HomePage() {
       </section>
     ),
 
-    featuredHotels: displayedHotels.length > 0 && (
+    featuredHotels: (displayedHotels.length > 0 || loading) && (
       <section className="page-section huw-section wrap" aria-labelledby="popular-hotels-heading">
         <div className="section-heading popular-hotels-heading">
           <div className="section-heading-spacer" aria-hidden="true" />
@@ -512,11 +511,13 @@ export default function HomePage() {
             View All Cities <ArrowRight size={15} />
           </Link>
         </div>
-        <div className={`hotel-grid huw-popular-grid ${displayedHotels.length === 1 ? 'single-hotel' : ''}`}>
-          {displayedHotels.slice(0, 8).map((hotel) => (
-            <HotelCard key={hotel.id || hotel.slug} hotel={hotel} />
-          ))}
-        </div>
+        {loading && displayedHotels.length === 0
+          ? <CardSkeletonGrid count={4} cols="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" />
+          : <div className={`hotel-grid huw-popular-grid ${displayedHotels.length === 1 ? 'single-hotel' : ''}`}>
+            {displayedHotels.slice(0, 8).map((hotel) => (
+              <HotelCard key={hotel.id || hotel.slug} hotel={hotel} />
+            ))}
+          </div>}
       </section>
     ),
 
@@ -653,6 +654,7 @@ export default function HomePage() {
 
   return (
     <>
+      {error && <section className="wrap page-section"><ErrorState message={error} onRetry={loadHome} /></section>}
       {sectionLayout.filter((section) => section.visible).map((section) => (
         <Fragment key={section.key}>{sectionContent[section.key]}</Fragment>
       ))}

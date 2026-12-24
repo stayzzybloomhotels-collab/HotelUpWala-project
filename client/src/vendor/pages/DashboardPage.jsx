@@ -1,4 +1,5 @@
 
+import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -27,7 +28,6 @@ import {
 import { vendorService } from '../../services/vendorService.js';
 import { inr } from '../../utils/format.js';
 import {
-  PageHeader,
   Card,
   CardBody,
   Table,
@@ -57,47 +57,45 @@ export default function DashboardPage() {
   const [searchParams] = useSearchParams();
   const scoped = useWithProperty();
   const propertyId = searchParams.get('propertyId') || '';
-  const state = useRemote(async () => {
+  const [supporting, setSupporting] = useState({ summary: null, transactions: null, hotels: null });
+  const [supportingLoading, setSupportingLoading] = useState(true);
+  const [supportingError, setSupportingError] = useState('');
+  const [supportingRetry, setSupportingRetry] = useState(0);
+  const loadSupporting = useCallback(async (signal) => {
     const scope = propertyId ? { hotelId: propertyId } : {};
-    const [dash, summary, statement, hotels] = await Promise.all([
-      vendorService.dashboard(scope),
-      vendorService.financeSummary(scope).catch(() => ({})),
-      vendorService.financeStatement(scope).catch(() => ({ entries: [] })),
-      vendorService.listHotels({ page: 1, limit: 50, ...scope }).catch(() => ({ data: [] })),
+    const results = await Promise.allSettled([
+      vendorService.financeSummary(scope, { signal }),
+      vendorService.financeTransactions({ page: 1, limit: 10, ...scope }, { signal }),
+      vendorService.listHotels({ page: 1, limit: 50, ...scope }, { signal }),
     ]);
-
-    return { dash, summary, statement, hotels };
+    if (signal.aborted) return;
+    setSupportingLoading(false);
+    setSupporting({
+      summary: results[0].status === 'fulfilled' ? results[0].value : null,
+      transactions: results[1].status === 'fulfilled' ? results[1].value : null,
+      hotels: results[2].status === 'fulfilled' ? results[2].value : null,
+    });
+    setSupportingError(results.some((result) => result.status === 'rejected')
+      ? 'Some dashboard details could not be loaded.'
+      : '');
   }, [propertyId]);
 
-  if (state.loading) {
-    return (
-      <>
-        <PageHeader
-          eyebrow="PARTNER WORKSPACE"
-          title="Business overview"
-          description="Your property performance and daily operations in one place."
-        />
-        <Loading message="Loading your business overview..." />
-      </>
-    );
-  }
+  useEffect(() => {
+    const controller = new AbortController();
+    setSupportingLoading(true);
+    setSupporting({ summary: null, transactions: null, hotels: null });
+    loadSupporting(controller.signal);
+    return () => controller.abort();
+  }, [loadSupporting, supportingRetry]);
 
-  if (state.error) {
-    return (
-      <>
-        <PageHeader
-          eyebrow="PARTNER WORKSPACE"
-          title="Business overview"
-          description="Your property performance and daily operations in one place."
-        />
-        <ErrorBox message={state.error} onRetry={state.reload} />
-      </>
-    );
-  }
+  const state = useRemote(async ({ signal }) => {
+    const scope = propertyId ? { hotelId: propertyId } : {};
+    return vendorService.dashboard(scope, { signal });
+  }, [propertyId]);
 
-  const data = state.data?.dash || {};
-  const summary = state.data?.summary || {};
-  const hotelList = rowsFrom(state.data?.hotels);
+  const data = state.data || {};
+  const summary = supporting.summary || {};
+  const hotelList = rowsFrom(supporting.hotels);
   const bookings = rowsFrom(data.recentBookings);
 
   const activeProperties = hotelList.filter(
@@ -110,12 +108,13 @@ export default function DashboardPage() {
 
   const monthly = data.monthlyRevenue || {};
 
-  const entries = (state.data?.statement?.entries || [])
-    .slice(-10)
+  const entries = rowsFrom(supporting.transactions)
+    .slice()
+    .reverse()
     .map((entry) => ({
-      date: displayDate(entry.date),
-      gross: Number(entry.gross || 0),
-      net: Number(entry.pendingChange || entry.availableChange || 0),
+      date: displayDate(entry.createdAt),
+      gross: Number(entry.grossAmount || 0),
+      net: Number(entry.pendingDelta || entry.availableDelta || 0),
     }));
 
   const bookingColumns = [
@@ -177,7 +176,10 @@ export default function DashboardPage() {
           <button
             type="button"
             className="partner-refresh-btn"
-            onClick={state.reload}
+            onClick={() => {
+              state.reload();
+              setSupportingRetry((current) => current + 1);
+            }}
             title="Refresh dashboard"
           >
             <RefreshCw size={15} />
@@ -189,6 +191,15 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {state.loading && <Loading message="Loading your business overview..." />}
+      {state.error && <ErrorBox message={state.error} onRetry={state.reload} />}
+      {supportingError && (
+        <ErrorBox
+          message={supportingError}
+          onRetry={() => setSupportingRetry((current) => current + 1)}
+        />
+      )}
 
       <section className="partner-welcome-banner">
         <div className="partner-welcome-copy">
@@ -226,7 +237,7 @@ export default function DashboardPage() {
           icon={Building2}
           label="Total properties"
           value={valueOrDash(data.totalProperties)}
-          note={`${activeProperties} active · ${pendingProperties} pending`}
+          note={supportingLoading ? 'Loading property status…' : supporting.hotels === null ? 'Property status unavailable' : `${activeProperties} active · ${pendingProperties} pending`}
           tone="blue"
           to="/vendor/properties"
         />
@@ -254,7 +265,7 @@ export default function DashboardPage() {
               ? '—'
               : inr(monthly.netEarnings)
           }
-          note={`Available balance: ${inr(summary.availableBalance || 0)}`}
+          note={`Available balance: ${summary.availableBalance === undefined ? '—' : inr(summary.availableBalance)}`}
           tone="green"
           to="/vendor/earnings"
         />
@@ -271,7 +282,9 @@ export default function DashboardPage() {
           className="partner-dashboard-card"
         >
           <CardBody>
-            {entries.length > 0 ? (
+            {supportingLoading ? (
+              <Loading message="Loading recent revenue activity..." />
+            ) : entries.length > 0 ? (
               <div className="partner-chart-wrap">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
@@ -322,6 +335,12 @@ export default function DashboardPage() {
                     />
                   </BarChart>
                 </ResponsiveContainer>
+              </div>
+            ) : supporting.transactions === null ? (
+              <div className="partner-chart-empty">
+                <div><CircleDollarSign size={25} /></div>
+                <b>Revenue activity could not be loaded</b>
+                <span>Try again to refresh this information.</span>
               </div>
             ) : (
               <div className="partner-chart-empty">
@@ -383,7 +402,13 @@ export default function DashboardPage() {
           }
           className="partner-dashboard-card"
         >
-          <Table
+          {state.loading ? <Loading message="Loading recent reservations..." /> : state.error ? (
+            <div className="partner-chart-empty">
+              <div><CalendarDays size={25} /></div>
+              <b>Reservations could not be loaded</b>
+              <span>Try again to refresh this information.</span>
+            </div>
+          ) : <Table
             columns={bookingColumns}
             rows={bookings.slice(0, 6)}
             empty={{
@@ -391,7 +416,7 @@ export default function DashboardPage() {
               title: 'No reservations yet',
               description: 'New guest reservations will appear here.',
             }}
-          />
+          />}
         </Card>
 
         <div className="partner-dashboard-side">
@@ -406,11 +431,11 @@ export default function DashboardPage() {
               <div className="partner-balance-divider" />
               <div className="partner-balance-row">
                 <span>Pending settlement</span>
-                <b>{inr(summary.pendingSettlement || 0)}</b>
+                <b>{summary.pendingSettlement === undefined ? '—' : inr(summary.pendingSettlement)}</b>
               </div>
               <div className="partner-balance-row">
                 <span>Total net earnings</span>
-                <b>{inr(summary.totalNetEarnings || 0)}</b>
+                <b>{summary.totalNetEarnings === undefined ? '—' : inr(summary.totalNetEarnings)}</b>
               </div>
               <Link to={scoped("/vendor/earnings")} className="partner-full-link">
                 View earnings <ArrowRight size={14} />
@@ -420,7 +445,15 @@ export default function DashboardPage() {
 
           <Card title="Your properties" className="partner-dashboard-card">
             <CardBody>
-              {hotelList.length > 0 ? (
+              {supportingLoading ? (
+                <Loading message="Loading your properties..." />
+              ) : supporting.hotels === null ? (
+                <div className="partner-property-empty">
+                  <Building2 size={22} />
+                  <b>Your properties could not be loaded</b>
+                  <span>Try again to refresh this information.</span>
+                </div>
+              ) : hotelList.length > 0 ? (
                 <div className="partner-property-list">
                   {hotelList.slice(0, 4).map((property, index) => (
                     <div

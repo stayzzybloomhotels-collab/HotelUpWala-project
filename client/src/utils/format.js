@@ -64,6 +64,12 @@ export function resolveMediaUrl(url) {
 
 export function extractError(err, fallback = 'Something went wrong') {
   if (!err) return fallback;
+  if (['ECONNABORTED', 'ETIMEDOUT'].includes(err.code)) {
+    return 'This request is taking longer than expected. Please try again.';
+  }
+  if (err.code === 'ERR_NETWORK') {
+    return 'A network problem prevented this request. Check your connection and try again.';
+  }
   const data = err.response?.data;
   if (data?.error) {
     const { message, details } = data.error;
@@ -76,7 +82,6 @@ export function extractError(err, fallback = 'Something went wrong') {
     }
     return message || fallback;
   }
-  if (err.code === 'ERR_NETWORK') return 'Network error — please check if the backend server is running.';
   return err.message || fallback;
 }
 

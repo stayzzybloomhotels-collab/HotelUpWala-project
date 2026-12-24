@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle, ArrowRight, Building2, CalendarCheck, CircleDollarSign, Clock, FileCheck2, Hotel, RefreshCw, Users, Wallet,
@@ -40,7 +40,9 @@ function Section({ title, to, linkLabel = 'View all', children, className = '' }
   );
 }
 
-function MiniTable({ columns, rows, empty }) {
+function MiniTable({ columns, rows, empty, loading, failed }) {
+  if (loading) return <AdminLoading message="Loading dashboard data…" />;
+  if (failed) return <div className="py-5.5 px-2 text-admin-muted text-center">This section could not be loaded.</div>;
   if (!rows.length) return <div className="py-5.5 px-2 text-admin-muted text-center">{empty}</div>;
   return (
     <div className="w-full overflow-x-auto" data-tw-admin-table-wrap="" >
@@ -62,40 +64,63 @@ export default function AdminDashboardPage() {
   const [revenueSeries, setRevenueSeries] = useState([]);
   const [auditItems, setAuditItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [secondaryLoading, setSecondaryLoading] = useState(true);
   const [error, setError] = useState('');
+  const [secondaryError, setSecondaryError] = useState('');
+  const [secondaryFailures, setSecondaryFailures] = useState([]);
   const [refresh, setRefresh] = useState(0);
+  const activeController = useRef(null);
 
   const load = useCallback(async () => {
+    activeController.current?.abort();
+    const controller = new AbortController();
+    activeController.current = controller;
     setLoading(true);
+    setSecondaryLoading(true);
     setError('');
+    setSecondaryError('');
+    setSecondaryFailures([]);
+    Promise.allSettled([
+      adminService.listBookings({ page: 1, limit: 25 }, { signal: controller.signal }),
+      adminService.listVendors({ page: 1, limit: 5 }, { signal: controller.signal }),
+      adminService.listVendors({ page: 1, limit: 5, kycStatus: 'submitted' }, { signal: controller.signal }),
+      adminService.listHotels({ page: 1, limit: 5, status: 'pending' }, { signal: controller.signal }),
+      adminService.listPayments({ page: 1, limit: 5 }, { signal: controller.signal }),
+      adminService.getReport('revenue', {}, { signal: controller.signal }),
+      adminService.listAuditLogs({ page: 1, limit: 6 }, { signal: controller.signal }),
+    ]).then((results) => {
+      if (controller.signal.aborted) return;
+      const [bookingsRes, vendorsRes, kycRes, hotelsRes, paymentsRes, revenueRes, auditRes] = results;
+      setSecondaryFailures(results.flatMap((result, index) => result.status === 'rejected' ? [index] : []));
+      if (bookingsRes.status === 'fulfilled') setBookings(getRows(bookingsRes.value));
+      if (vendorsRes.status === 'fulfilled') setVendors(getRows(vendorsRes.value));
+      if (kycRes.status === 'fulfilled') setKycQueue(getRows(kycRes.value));
+      if (hotelsRes.status === 'fulfilled') setHotelQueue(getRows(hotelsRes.value));
+      if (paymentsRes.status === 'fulfilled') setPayments(getRows(paymentsRes.value));
+      if (revenueRes.status === 'fulfilled') {
+        setRevenueSeries(Array.isArray(revenueRes.value?.rows) ? revenueRes.value.rows : getRows(revenueRes.value));
+      }
+      if (auditRes.status === 'fulfilled') setAuditItems(getRows(auditRes.value));
+      if (results.some((result) => result.status === 'rejected')) {
+        setSecondaryError('Some dashboard sections could not be loaded. Try again to refresh them.');
+      }
+      setSecondaryLoading(false);
+    });
+
     try {
-      const soft = (promise) => promise.catch(() => ({ data: [] }));
-      const [dash, bookingsRes, vendorsRes, kycRes, hotelsRes, paymentsRes, revenueRes, auditRes] = await Promise.all([
-        adminService.dashboard(),
-        soft(adminService.listBookings({ page: 1, limit: 25 })),
-        soft(adminService.listVendors({ page: 1, limit: 5 })),
-        soft(adminService.listVendors({ page: 1, limit: 5, kycStatus: 'submitted' })),
-        soft(adminService.listHotels({ page: 1, limit: 5, status: 'pending' })),
-        soft(adminService.listPayments({ page: 1, limit: 5 })),
-        adminService.getReport('revenue', {}).catch(() => ({ rows: [] })),
-        soft(adminService.listAuditLogs({ page: 1, limit: 6 })),
-      ]);
-      setData(dash);
-      setBookings(getRows(bookingsRes));
-      setVendors(getRows(vendorsRes));
-      setKycQueue(getRows(kycRes));
-      setHotelQueue(getRows(hotelsRes));
-      setPayments(getRows(paymentsRes));
-      setRevenueSeries(Array.isArray(revenueRes?.rows) ? revenueRes.rows : getRows(revenueRes));
-      setAuditItems(getRows(auditRes));
+      const dash = await adminService.dashboard({ signal: controller.signal });
+      if (!controller.signal.aborted) setData(dash);
     } catch (err) {
-      setError(extractError(err, 'Could not load dashboard metrics.'));
+      if (!controller.signal.aborted) setError(extractError(err, 'Could not load dashboard metrics.'));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { load(); }, [load, refresh]);
+  useEffect(() => {
+    load();
+    return () => activeController.current?.abort();
+  }, [load, refresh]);
 
   const statusMix = useMemo(() => {
     const counts = bookings.reduce((acc, booking) => {
@@ -105,9 +130,6 @@ export default function AdminDashboardPage() {
     }, {});
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [bookings]);
-
-  if (loading) return <div className="flex flex-col gap-4.5 min-w-0 [&_.error-state]:my-4 [&_.error-state]:mx-0 [&_.error-state]:p-5 [&_.error-state]:rounded-lg [&_.error-state]:bg-admin-white [&_.huw-card]:border-0 [&_.huw-card]:shadow-none max-[640px]:gap-3.5"><AdminLoading message="Loading dashboard…" /></div>;
-  if (error) return <div className="flex flex-col gap-4.5 min-w-0 [&_.error-state]:my-4 [&_.error-state]:mx-0 [&_.error-state]:p-5 [&_.error-state]:rounded-lg [&_.error-state]:bg-admin-white [&_.huw-card]:border-0 [&_.huw-card]:shadow-none max-[640px]:gap-3.5"><AdminError message={error} onRetry={() => setRefresh((k) => k + 1)} /></div>;
 
   const pendingVendors = pick(data, 'pendingVendors');
   const pendingHotels = pick(data, 'pendingHotelApprovals');
@@ -130,6 +152,9 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      {error && <AdminError message={error} onRetry={() => setRefresh((k) => k + 1)} />}
+      {secondaryError && <AdminError message={secondaryError} onRetry={() => setRefresh((k) => k + 1)} />}
+
       <div className="grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-3 max-[1200px]:grid-cols-2 max-[640px]:gap-2">
         <Kpi to="/admin/bookings" icon={CalendarCheck} label="Total bookings" value={number(pick(data, 'totalBookings'))} tone="navy" />
         <Kpi to="/admin/reports" icon={CircleDollarSign} label="Total revenue" value={pick(data, 'totalRevenue') === null ? '—' : inr(pick(data, 'totalRevenue'))} hint={pick(data, 'platformCommission') === null ? undefined : `Commission ${inr(pick(data, 'platformCommission'))}`} tone="green" />
@@ -143,7 +168,9 @@ export default function AdminDashboardPage() {
 
       <div className="grid grid-cols-[minmax(0,_2fr)_minmax(0,_1fr)] gap-4 max-[1200px]:grid-cols-1">
         <Section title="Revenue and commission" to="/admin/reports" linkLabel="Open reports">
-          {revenueSeries.length ? (
+          {secondaryLoading ? <AdminLoading message="Loading revenue…" /> : secondaryFailures.includes(5) ? (
+            <AdminEmpty title="Revenue data could not be loaded" description="Try again to refresh this section." />
+          ) : revenueSeries.length ? (
             <div className="w-full h-[260px]"><ResponsiveContainer>
               <AreaChart data={revenueSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e8edf2" vertical={false} />
@@ -158,7 +185,9 @@ export default function AdminDashboardPage() {
         </Section>
 
         <Section title="Bookings per day" to="/admin/bookings">
-          {revenueSeries.length ? (
+          {secondaryLoading ? <AdminLoading message="Loading bookings…" /> : secondaryFailures.includes(5) ? (
+            <AdminEmpty title="Booking activity could not be loaded" description="Try again to refresh this section." />
+          ) : revenueSeries.length ? (
             <div className="w-full h-[260px]"><ResponsiveContainer>
               <BarChart data={revenueSeries} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e8edf2" vertical={false} />
@@ -174,7 +203,9 @@ export default function AdminDashboardPage() {
 
       <div className="grid grid-cols-[minmax(0,_1fr)_minmax(0,_2fr)] gap-4 max-[1200px]:grid-cols-1">
         <Section title="Status of latest bookings" to="/admin/bookings">
-          {statusMix.length ? (
+          {secondaryLoading ? <AdminLoading message="Loading bookings…" /> : secondaryFailures.includes(0) ? (
+            <AdminEmpty title="Booking status could not be loaded" description="Try again to refresh this section." />
+          ) : statusMix.length ? (
             <div className="grid grid-cols-[170px_1fr] gap-[8px 16px] items-center [&>small]:col-span-full max-[640px]:grid-cols-1">
               <div className="w-full h-[260px] h-[170px]"><ResponsiveContainer>
                 <PieChart>
@@ -193,7 +224,9 @@ export default function AdminDashboardPage() {
         </Section>
 
         <Section title="Needs attention">
-          {alerts.length ? (
+          {loading ? <AdminLoading message="Loading review queues…" /> : error ? (
+            <div className="py-5.5 px-2 text-admin-muted text-center">Queue status is unavailable.</div>
+          ) : alerts.length ? (
             <ul className="list-none m-0 p-0 flex flex-col gap-2 [&_a]:flex [&_a]:items-center [&_a]:gap-2.5 [&_a]:py-2.5 [&_a]:px-3 [&_a]:border [&_a]:border-admin-warning-border [&_a]:rounded-md [&_a]:text-admin-warning [&_a]:bg-admin-warning-bg-soft [&_a>span]:flex-1 [&_a>span]:text-admin-text [&_a_strong]:text-admin-ink [&_a:hover]:border-admin-text-amber">
               {alerts.map((alert) => (
                 <li key={alert.text}><Link to={alert.to}><AlertTriangle size={16} /><span><strong>{Number(alert.value).toLocaleString('en-IN')}</strong> {alert.text}</span><ArrowRight size={14} /></Link></li>
@@ -205,7 +238,7 @@ export default function AdminDashboardPage() {
 
       <div className="grid grid-cols-2 gap-4 max-[1200px]:grid-cols-1">
         <Section title="Recent bookings" to="/admin/bookings">
-          <MiniTable empty="No recent booking activity." rows={bookings.slice(0, 6)} columns={[
+          <MiniTable loading={secondaryLoading} failed={secondaryFailures.includes(0)} empty="No recent booking activity." rows={bookings.slice(0, 6)} columns={[
             { label: 'Booking', render: (b) => b.bookingNumber || '—' },
             { label: 'Customer', render: (b) => b.guest || '—' },
             { label: 'Property', render: (b) => b.hotel || '—' },
@@ -214,7 +247,7 @@ export default function AdminDashboardPage() {
           ]} />
         </Section>
         <Section title="Recent transactions" to="/admin/payments">
-          <MiniTable empty="No payments recorded yet." rows={payments} columns={[
+          <MiniTable loading={secondaryLoading} failed={secondaryFailures.includes(4)} empty="No payments recorded yet." rows={payments} columns={[
             { label: 'Payment', render: (p) => p.gatewayPaymentId || p.gatewayOrderId || '—' },
             { label: 'Method', render: (p) => p.paymentMethod || '—' },
             { label: 'Amount', render: (p) => <span className="tabular-nums">{inr(p.amount ?? 0)}</span> },
@@ -223,7 +256,7 @@ export default function AdminDashboardPage() {
           ]} />
         </Section>
         <Section title="Recent partner registrations" to="/admin/vendors">
-          <MiniTable empty="No partners registered yet." rows={vendors} columns={[
+          <MiniTable loading={secondaryLoading} failed={secondaryFailures.includes(1)} empty="No partners registered yet." rows={vendors} columns={[
             { label: 'Business', render: (v) => v.businessName || '—' },
             { label: 'Owner', render: (v) => v.ownerName || '—' },
             { label: 'KYC', render: (v) => <StatusPill value={v.kycStatus} /> },
@@ -232,7 +265,7 @@ export default function AdminDashboardPage() {
           ]} />
         </Section>
         <Section title="Pending KYC applications" to="/admin/vendors">
-          <MiniTable empty="No KYC submissions waiting." rows={kycQueue} columns={[
+          <MiniTable loading={secondaryLoading} failed={secondaryFailures.includes(2)} empty="No KYC submissions waiting." rows={kycQueue} columns={[
             { label: 'Business', render: (v) => v.businessName || '—' },
             { label: 'Owner', render: (v) => v.ownerName || '—' },
             { label: 'Phone', render: (v) => v.businessMobile || '—' },
@@ -240,7 +273,7 @@ export default function AdminDashboardPage() {
           ]} />
         </Section>
         <Section title="Pending property approvals" to="/admin/hotels">
-          <MiniTable empty="No properties waiting for approval." rows={hotelQueue} columns={[
+          <MiniTable loading={secondaryLoading} failed={secondaryFailures.includes(3)} empty="No properties waiting for approval." rows={hotelQueue} columns={[
             { label: 'Property', render: (h) => h.hotelName || '—' },
             { label: 'City', render: (h) => h.cityKey || '—' },
             { label: 'Partner', render: (h) => h.vendorId?.businessName || '—' },
@@ -248,7 +281,7 @@ export default function AdminDashboardPage() {
           ]} />
         </Section>
         <Section title="Recent admin activity" to="/admin/audit" linkLabel="Activity log">
-          <MiniTable empty="No audit entries recorded yet." rows={auditItems} columns={[
+          <MiniTable loading={secondaryLoading} failed={secondaryFailures.includes(6)} empty="No audit entries recorded yet." rows={auditItems} columns={[
             { label: 'Action', render: (l) => l.action || '—' },
             { label: 'Administrator', render: (l) => l.actorId?.name || 'System' },
             { label: 'When', render: (l) => formatDateTime(l.createdAt) },

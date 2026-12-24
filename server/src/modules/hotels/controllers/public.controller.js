@@ -123,34 +123,52 @@ export const hotelReviews = asyncHandler(async (req, res) => {
   paginated(res, r.items, { page, limit, total: r.total });
 });
 
-const cityCounts = async () => {
-  const agg = await Hotel.aggregate([
+const publicHotelStats = async () => {
+  const [stats] = await Hotel.aggregate([
     { $match: Hotel.publicFilter() },
-    { $group: { _id: '$cityKey', name: { $first: '$city' }, state: { $first: '$state' }, hotels: { $sum: 1 }, from: { $min: '$startingPrice' } } },
+    { $facet: {
+      dimensions: [
+        { $group: {
+          _id: { category: '$category', propertyType: '$propertyType', coupleFriendly: '$coupleFriendly' },
+          hotels: { $sum: 1 },
+        } },
+      ],
+      cities: [
+        { $group: { _id: '$cityKey', name: { $first: '$city' }, state: { $first: '$state' }, hotels: { $sum: 1 }, from: { $min: '$startingPrice' } } },
+      ],
+    } },
   ]);
-  return new Map(agg.map((a) => [a._id, a]));
+  return {
+    dimensions: stats?.dimensions || [],
+    cities: new Map((stats?.cities || []).map((city) => [city._id, city])),
+  };
 };
 export const cities = asyncHandler(async (_req, res) => {
-  const [list, counts] = await Promise.all([City.find({ active: true }).sort({ order: 1, name: 1 }).lean(), cityCounts()]);
+  const [list, stats] = await Promise.all([
+    City.find({ active: true }).sort({ order: 1, name: 1 }).lean(),
+    publicHotelStats(),
+  ]);
+  const counts = stats.cities;
   ok(res, list.map((c) => ({ id: c._id, name: c.name, state: c.state, image: c.image?.url, popular: c.popular, hotels: counts.get(c.key)?.hotels || 0, startingPrice: counts.get(c.key)?.from || null })));
 });
 
-async function categoryList() {
-  const cats = await Category.find({ active: true }).sort({ order: 1 }).lean();
-  const base = Hotel.publicFilter();
-  return Promise.all(cats.map(async (c) => {
-    const m = c.match || { field: 'category' };
-    const f = m.field === 'coupleFriendly' ? { coupleFriendly: true } : m.field === 'propertyType' ? { propertyType: m.value } : { category: c._id };
-    return { id: c._id, name: c.name, slug: c.slug, icon: c.icon, image: c.image?.url, description: c.description, match: m, order: c.order, hotels: await Hotel.countDocuments({ ...base, ...f }) };
-  }));
+function countForMatch(dimensions, field, value) {
+  if (field === 'coupleFriendly') {
+    return dimensions.reduce((total, row) => total + (row._id.coupleFriendly ? row.hotels : 0), 0);
+  }
+  if (field === 'propertyType') {
+    return dimensions.reduce((total, row) => total + (row._id.propertyType === value ? row.hotels : 0), 0);
+  }
+  return dimensions.reduce((total, row) => total + (String(row._id.category) === String(value) ? row.hotels : 0), 0);
 }
-async function propertyTypeList() {
-  const [allCats, countsAgg] = await Promise.all([
-    Category.find({ 'match.field': 'propertyType' }).sort({ order: 1 }).lean(),
-    Hotel.aggregate([{ $match: Hotel.publicFilter() }, { $group: { _id: '$propertyType', hotels: { $sum: 1 } } }]),
-  ]);
-  const catByType = new Map(allCats.map((c) => [c.match?.value, c]));
-  const countByType = new Map(countsAgg.map((row) => [row._id, row.hotels]));
+function categoryList(cats, dimensions) {
+  return cats.filter((category) => category.active).map((c) => {
+    const m = c.match || { field: 'category' };
+    return { id: c._id, name: c.name, slug: c.slug, icon: c.icon, image: c.image?.url, description: c.description, match: m, order: c.order, hotels: countForMatch(dimensions, m.field, m.field === 'category' ? c._id : m.value) };
+  });
+}
+function propertyTypeList(allCats, dimensions) {
+  const catByType = new Map(allCats.filter((c) => c.match?.field === 'propertyType').map((c) => [c.match.value, c]));
   return PROPERTY_TYPES
     .map((type, index) => {
       const cat = catByType.get(type);
@@ -163,13 +181,19 @@ async function propertyTypeList() {
         image: cat?.image?.url,
         description: cat?.description,
         order: Number.isInteger(cat?.order) ? cat.order : index,
-        hotels: countByType.get(type) || 0,
+        hotels: countForMatch(dimensions, 'propertyType', type),
       };
     })
     .filter(Boolean)
     .sort((a, b) => a.order - b.order);
 }
-export const categories = asyncHandler(async (_req, res) => ok(res, await categoryList()));
+export const categories = asyncHandler(async (_req, res) => {
+  const [cats, stats] = await Promise.all([
+    Category.find({ active: true }).sort({ order: 1 }).lean(),
+    publicHotelStats(),
+  ]);
+  ok(res, categoryList(cats, stats.dimensions));
+});
 export const amenities = asyncHandler(async (_req, res) => ok(res, await Amenity.find({ active: true }).sort({ order: 1 }).select('name slug icon group filterable').lean()));
 const activeOffers = (now) => Coupon.find({
   active: true,
@@ -195,20 +219,22 @@ export const banners = asyncHandler(async (req, res) => {
 /** Homepage payload contains only currently publishable platform content and public hotel data. */
 export const home = asyncHandler(async (_req, res) => {
   const now = new Date();
-  const [featured, popular, cityList, allActiveCities, cats, propertyTypes, banners, page, about, offerList, settings, counts] = await Promise.all([
+  const [featured, popular, cityList, allActiveCities, allCategories, hotelStats, banners, page, about, offerList, settings] = await Promise.all([
     Hotel.find({ ...Hotel.publicFilter(), featured: true }).sort({ featuredOrder: 1, averageRating: -1 }).limit(8).populate('category', 'name slug').populate('amenities', 'name').lean(),
     Hotel.find(Hotel.publicFilter()).sort({ featured: -1, featuredOrder: 1, averageRating: -1, totalReviews: -1 }).limit(8).populate('category', 'name slug').populate('amenities', 'name').lean(),
     City.find({ active: true, popular: true }).sort({ order: 1, name: 1 }).limit(12).lean(),
     City.find({ active: true }).sort({ order: 1, name: 1 }).lean(),
-    categoryList(),
-    propertyTypeList(),
+    Category.find().sort({ order: 1 }).lean(),
+    publicHotelStats(),
     Banner.find({ active: true, $and: [{ $or: [{ startsAt: null }, { startsAt: { $lte: now } }] }, { $or: [{ endsAt: null }, { endsAt: { $gte: now } }] }] }).sort({ order: 1 }).limit(30).lean(),
     CMSPage.findOne({ slug: 'home', published: true }).lean(),
     CMSPage.findOne({ slug: 'about', published: true }).select('-updatedBy').lean(),
     activeOffers(now),
     getSettings(),
-    cityCounts(),
   ]);
+  const counts = hotelStats.cities;
+  const cats = categoryList(allCategories, hotelStats.dimensions);
+  const propertyTypes = propertyTypeList(allCategories, hotelStats.dimensions);
 
   const locationMap = new Map();
   allActiveCities.forEach((c) => {

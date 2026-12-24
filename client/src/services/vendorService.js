@@ -39,11 +39,11 @@ export const vendorService = {
     vendorApi.delete(`/vendor/staff/${id}`).then((r) => r.data.data),
 
   // Dashboard
-  dashboard: (params) => vendorApi.get('/vendor/dashboard', { params }).then((r) => r.data.data),
-  analytics: (params) => vendorApi.get('/vendor/analytics', { params }).then((r) => r.data.data),
+  dashboard: (params, config = {}) => vendorApi.get('/vendor/dashboard', { params, ...config }).then((r) => r.data.data),
+  analytics: (params, config = {}) => vendorApi.get('/vendor/analytics', { params, ...config }).then((r) => r.data.data),
 
   // Hotels
-  listHotels: (params) => vendorApi.get('/vendor/hotels', { params }).then((r) => r.data),
+  listHotels: (params, config = {}) => vendorApi.get('/vendor/hotels', { params, ...config }).then((r) => r.data),
   getHotel: (id) => vendorApi.get(`/vendor/hotels/${id}`).then((r) => r.data.data),
   createHotel: (payload) => vendorApi.post('/vendor/hotels', payload).then((r) => r.data.data),
   updateHotel: (id, payload) => vendorApi.patch(`/vendor/hotels/${id}`, payload).then((r) => r.data.data),
@@ -110,12 +110,12 @@ export const vendorService = {
     vendorApi.post(`/vendor/bookings/${id}/cancel`, { reason }).then((r) => r.data.data),
 
   // Finance
-  financeSummary: (params) =>
-    vendorApi.get('/vendor/finance/summary', { params }).then((r) => r.data.data),
-  financeTransactions: (params) =>
-    vendorApi.get('/vendor/finance/transactions', { params }).then((r) => r.data),
-  financeStatement: (params) =>
-    vendorApi.get('/vendor/finance/statement', { params }).then((r) => r.data.data),
+  financeSummary: (params, config = {}) =>
+    vendorApi.get('/vendor/finance/summary', { params, ...config }).then((r) => r.data.data),
+  financeTransactions: (params, config = {}) =>
+    vendorApi.get('/vendor/finance/transactions', { params, ...config }).then((r) => r.data),
+  financeStatement: (params, config = {}) =>
+    vendorApi.get('/vendor/finance/statement', { params, ...config }).then((r) => r.data.data),
   downloadStatementCsv: (params) =>
     vendorApi.get('/vendor/finance/statement', { params: { ...params, format: 'csv' }, responseType: 'blob' }),
   listPayouts: (params) => vendorApi.get('/vendor/finance/payouts', { params }).then((r) => r.data),

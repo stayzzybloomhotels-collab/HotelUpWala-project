@@ -64,6 +64,9 @@ const bookingSchema = new mongoose.Schema({
 
 bookingSchema.index({ customerId: 1, createdAt: -1 });
 bookingSchema.index({ vendorId: 1, bookingStatus: 1, checkIn: 1 });
+bookingSchema.index({ vendorId: 1, createdAt: -1 });
+bookingSchema.index({ vendorId: 1, hotelId: 1, bookingStatus: 1, createdAt: -1 });
+bookingSchema.index({ bookingStatus: 1, createdAt: -1 });
 bookingSchema.index({ hotelId: 1, checkIn: 1 });
 bookingSchema.index({ bookingStatus: 1, holdExpiresAt: 1 });
 bookingSchema.index({ bookingStatus: 1, checkOut: 1 });
