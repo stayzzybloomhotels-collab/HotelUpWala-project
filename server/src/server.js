@@ -17,7 +17,8 @@ async function main() {
   if (jobs && env.ENABLE_JOBS) jobs.startJobs();
 
   server.listen(env.PORT, () => logger.info(`HotelUpWala API listening on :${env.PORT} (${env.NODE_ENV})`));
-  if (env.EMAIL_HOST) void verifyEmailConnection();
+  if (env.BREVO_API_KEY || env.EMAIL_HOST) void verifyEmailConnection();
+  else if (env.isProd) logger.error('Email is NOT configured: set BREVO_API_KEY (or EMAIL_HOST) and EMAIL_FROM');
 
   const shutdown = async (sig) => {
     logger.info(`${sig} received, shutting down`);

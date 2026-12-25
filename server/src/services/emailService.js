@@ -16,9 +16,46 @@ export function smtpTransportOptions({ host = env.EMAIL_HOST, port = env.EMAIL_P
   };
 }
 
-const transporter = env.EMAIL_HOST
-  ? nodemailer.createTransport(smtpTransportOptions())
-  : nodemailer.createTransport({ jsonTransport: true }); // no SMTP configured: messages are captured, not sent
+/** Email over HTTPS (port 443). Works on hosts that block SMTP ports, e.g. Railway below the Pro plan. */
+export function brevoTransport(apiKey, fetchImpl = fetch) {
+  const call = async (path, init = {}) => {
+    const res = await fetchImpl(`https://api.brevo.com/v3${path}`, {
+      ...init,
+      headers: { 'api-key': apiKey, accept: 'application/json', 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const error = new Error(data.message || `Brevo request failed with status ${res.status}`);
+      error.code = data.code || 'EMAIL_API_ERROR';
+      error.responseCode = res.status;
+      throw error;
+    }
+    return data;
+  };
+  return {
+    verify: () => call('/account'),
+    async sendMail({ from: rawFrom, to, subject, html, text }) {
+      // Hosting dashboards keep surrounding quotes as part of the value; remove them.
+      const from = String(rawFrom).trim().replace(/^(["'])(.*)\1$/, '$2');
+      const m = /^\s*"?(.*?)"?\s*<([^>]+)>\s*$/.exec(from);
+      const sender = m ? { name: m[1] || 'HotelUpWala', email: m[2] } : { name: 'HotelUpWala', email: from };
+      const data = await call('/smtp/email', { method: 'POST', body: JSON.stringify({ sender, to: [{ email: to }], subject, htmlContent: html, textContent: text }) });
+      return { messageId: data.messageId };
+    },
+  };
+}
+
+const emailConfigured = Boolean(env.BREVO_API_KEY || env.EMAIL_HOST);
+const provider = env.BREVO_API_KEY ? { provider: 'brevo' } : { provider: 'smtp', host: env.EMAIL_HOST, port: env.EMAIL_PORT };
+
+function createMailer() {
+  if (env.isTest && !env.EMAIL_HOST) return nodemailer.createTransport({ jsonTransport: true });
+  if (env.BREVO_API_KEY && !env.isTest) return brevoTransport(env.BREVO_API_KEY);
+  if (env.EMAIL_HOST) return nodemailer.createTransport(smtpTransportOptions());
+  return nodemailer.createTransport({ jsonTransport: true }); // nothing configured: messages are captured, not sent
+}
+const transporter = createMailer();
 
 /** In tests (and when SMTP is not configured) every message is captured here so flows can be asserted without a mail server. */
 export const emailOutbox = [];
@@ -26,7 +63,7 @@ export const emailOutbox = [];
 const safeSmtpText = (value) => {
   if (value === undefined || value === null) return undefined;
   let text = String(value);
-  for (const secret of [env.EMAIL_PASSWORD, env.EMAIL_USER].filter(Boolean)) {
+  for (const secret of [env.EMAIL_PASSWORD, env.EMAIL_USER, env.BREVO_API_KEY].filter(Boolean)) {
     text = text.split(secret).join('[REDACTED]');
   }
   return text
@@ -51,12 +88,11 @@ export function smtpErrorContext(error) {
 export async function verifySmtpTransport(transport = transporter) {
   try {
     await transport.verify();
-    logger.info('email.smtp.verify.succeeded', { host: env.EMAIL_HOST, port: env.EMAIL_PORT });
+    logger.info('email.smtp.verify.succeeded', provider);
     return true;
   } catch (error) {
     logger.error('email.smtp.verify.failed', {
-      host: env.EMAIL_HOST,
-      port: env.EMAIL_PORT,
+      ...provider,
       ...smtpErrorContext(error),
     });
     return false;
@@ -65,7 +101,7 @@ export async function verifySmtpTransport(transport = transporter) {
 
 let verificationPromise;
 export function verifyEmailConnection() {
-  if (!env.EMAIL_HOST) return Promise.resolve(false);
+  if (!emailConfigured) return Promise.resolve(false);
   if (!verificationPromise) verificationPromise = verifySmtpTransport(transporter);
   return verificationPromise;
 }
@@ -73,14 +109,14 @@ export function verifyEmailConnection() {
 export async function sendMail({ to, subject, html, text }, mailTransport = transporter) {
   try {
     const info = await mailTransport.sendMail({ from: env.EMAIL_FROM, to, subject, html, text: text || html?.replace(/<[^>]+>/g, ' ') });
-    if (!env.EMAIL_HOST) {
+    if (!emailConfigured) {
       if (!env.isProd) {
         emailOutbox.push({ to, subject, html, text });
         if (emailOutbox.length > 200) emailOutbox.shift();
       }
       if (!env.isTest) logger.info(`[email:not-sent (SMTP not configured)] to=${to} subject="${subject}"`);
     }
-    return { sent: Boolean(env.EMAIL_HOST) || !env.isProd, messageId: info.messageId };
+    return { sent: emailConfigured || !env.isProd, messageId: info.messageId };
   } catch (e) {
     const diagnostics = smtpErrorContext(e);
     logger.error('email.send.failed', diagnostics);
