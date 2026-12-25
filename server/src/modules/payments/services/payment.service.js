@@ -9,7 +9,7 @@ import { markRefundProcessed, markRefundFailed } from './refund.service.js';
 import { BOOKING_STATUS as S, PAYMENT_TXN_STATUS as P } from '../../../constants/index.js';
 import { notifyAdmins, notify } from '../../notifications/services/notification.service.js';
 import logger from '../../../config/logger.js';
-import { logPaymentGatewayFailure } from '../paymentDiagnostics.js';
+import { logPaymentGatewayFailure, paymentErrorContext } from '../paymentDiagnostics.js';
 
 const publicOrder = (payment, booking, gw) => ({
   paymentId: payment._id, orderId: payment.gatewayOrderId, amount: payment.amountPaise, amountRupees: payment.amount, currency: payment.currency,
