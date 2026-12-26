@@ -26,6 +26,7 @@ const schema = z.object({
   CHAT_API_KEY: z.string().trim().optional(), // AI chat assistant (OpenAI-compatible provider)
   CHAT_API_URL: z.string().trim().default('https://api.groq.com/openai/v1/chat/completions'),
   CHAT_MODEL: z.string().trim().default('openai/gpt-oss-20b'),
+  SUPPORT_EMAIL: z.string().trim().email().default('support@hotelupwala.com'), // receives website enquiries
   BREVO_API_KEY: z.string().trim().optional(), // HTTPS email API; takes priority over SMTP
   EMAIL_HOST: z.string().optional(),
   EMAIL_PORT: z.coerce.number().default(587),

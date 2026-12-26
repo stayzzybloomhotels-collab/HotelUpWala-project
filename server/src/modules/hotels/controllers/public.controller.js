@@ -6,6 +6,7 @@ import { PROPERTY_TYPES } from '../../../constants/index.js';
 import { getSettings } from '../../../services/settingsService.js';
 import * as hotels from '../services/hotel.service.js';
 import { notifyAdmins } from '../../notifications/services/notification.service.js';
+import { sendToSupport } from '../../../services/emailService.js';
 import { buildSitemapXml, SITE_ORIGIN } from '../services/sitemap.service.js';
 import { hotelSeoMetadata, listingSeoMetadata, pageSeoMetadata, prerenderHtml } from '../services/seo.service.js';
 
@@ -280,6 +281,13 @@ export const home = asyncHandler(async (_req, res) => {
 export const contact = asyncHandler(async (req, res) => {
   const m = await ContactMessage.create({ ...req.valid.body, ip: req.ip });
   await notifyAdmins({ type: 'contact_message', title: 'New contact message', message: m.subject || 'Contact form', data: { id: m._id } });
+  // Not awaited: the enquiry is already saved, and a slow mail provider must not delay the visitor.
+  const { name, email, mobile, subject, message } = req.valid.body;
+  void sendToSupport({
+    subject: `Website enquiry: ${subject}`,
+    replyTo: email,
+    fields: { Name: name, Email: email, Mobile: mobile, Subject: subject, Message: message },
+  });
   created(res, { received: true, reference: m._id });
 });
 export const newsletter = asyncHandler(async (req, res) => {

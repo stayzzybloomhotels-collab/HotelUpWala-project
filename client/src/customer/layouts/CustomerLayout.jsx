@@ -17,8 +17,8 @@ import ChatWidget from '../../components/common/ChatWidget.jsx';
 import { pageSeo } from '../../seo/hotelSeo.js';
 
 const DEFAULT_CONTACT = {
-  phone: '+91 92171 77397',
-  email: 'info@hotelupwala.com',
+  phone: '0120-000 0000', // TEMPORARY placeholder: replace with the real telephone number
+  email: 'support@hotelupwala.com',
   address: 'Noida, Uttar Pradesh',
 };
 

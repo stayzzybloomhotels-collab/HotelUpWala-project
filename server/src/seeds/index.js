@@ -48,8 +48,8 @@ export async function runSeed({
       $setOnInsert: {
         key: "platform",
         contact: {
-          phone: "+91 98765 43210",
-          email: "support@hotelupwala.demo",
+          phone: "0120-000 0000",
+          email: "support@hotelupwala.com",
           address: "Demo Office, New Delhi",
         },
       },

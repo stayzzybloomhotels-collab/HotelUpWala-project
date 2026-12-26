@@ -35,12 +35,13 @@ export function brevoTransport(apiKey, fetchImpl = fetch) {
   };
   return {
     verify: () => call('/account'),
-    async sendMail({ from: rawFrom, to, subject, html, text }) {
+    async sendMail({ from: rawFrom, to, replyTo, subject, html, text }) {
       // Hosting dashboards keep surrounding quotes as part of the value; remove them.
       const from = String(rawFrom).trim().replace(/^(["'])(.*)\1$/, '$2');
       const m = /^\s*"?(.*?)"?\s*<([^>]+)>\s*$/.exec(from);
       const sender = m ? { name: m[1] || 'HotelUpWala', email: m[2] } : { name: 'HotelUpWala', email: from };
-      const data = await call('/smtp/email', { method: 'POST', body: JSON.stringify({ sender, to: [{ email: to }], subject, htmlContent: html, textContent: text }) });
+      const data = await call('/smtp/email', { method: 'POST', body: JSON.stringify({ sender, to: [{ email: to }],
+          ...(replyTo && { replyTo: { email: replyTo } }), subject, htmlContent: html, textContent: text }) });
       return { messageId: data.messageId };
     },
   };
@@ -106,9 +107,9 @@ export function verifyEmailConnection() {
   return verificationPromise;
 }
 
-export async function sendMail({ to, subject, html, text }, mailTransport = transporter) {
+export async function sendMail({ to, replyTo, subject, html, text }, mailTransport = transporter) {
   try {
-    const info = await mailTransport.sendMail({ from: env.EMAIL_FROM, to, subject, html, text: text || html?.replace(/<[^>]+>/g, ' ') });
+    const info = await mailTransport.sendMail({ from: env.EMAIL_FROM, to, ...(replyTo && { replyTo }), subject, html, text: text || html?.replace(/<[^>]+>/g, ' ') });
     if (!emailConfigured) {
       if (!env.isProd) {
         emailOutbox.push({ to, subject, html, text });
@@ -122,4 +123,17 @@ export async function sendMail({ to, subject, html, text }, mailTransport = tran
     logger.error('email.send.failed', diagnostics);
     return { sent: false, error: diagnostics.message };
   }
+}
+// Website enquiries and support tickets go to the support inbox. Values come from users, so escape them.
+const escapeText = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function sendToSupport({ subject, fields, replyTo }) {
+  const entries = Object.entries(fields).filter(([, value]) => value);
+  return sendMail({
+    to: env.SUPPORT_EMAIL,
+    replyTo,
+    subject: String(subject).replace(/[\r\n]+/g, ' ').slice(0, 150),
+    html: entries.map(([key, value]) => `<p><strong>${escapeText(key)}:</strong><br>${escapeText(value).replace(/\n/g, '<br>')}</p>`).join(''),
+    text: entries.map(([key, value]) => `${key}: ${value}`).join('\n'),
+  });
 }
