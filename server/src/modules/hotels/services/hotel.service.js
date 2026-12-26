@@ -60,10 +60,26 @@ const SORTS = {
   rating: { averageRating: -1, totalReviews: -1, _id: 1 }, reviews: { totalReviews: -1, _id: 1 }, newest: { createdAt: -1, _id: 1 },
 };
 
+// Free-text place used by the chat assistant: "Sector 62, Noida" must match every part,
+// each against any of the city, area, street, state, pincode or hotel name.
+const PLACE_ALIASES = [['gurgaon', 'gurugram'], ['bangalore', 'bengaluru'], ['bombay', 'mumbai'], ['calcutta', 'kolkata'], ['banaras', 'varanasi']];
+const PLACE_FIELDS = ['city', 'state', 'address.locality', 'address.line1', 'address.line2', 'postalCode', 'hotelName'];
+
+export function locationFilter(location) {
+  return String(location).split(',').map((part) => part.trim()).filter(Boolean).map((part) => {
+    const names = PLACE_ALIASES.find((group) => group.includes(part.toLowerCase())) || [part];
+    // Whole words only, so "Sector 5" does not match "Sector 50".
+    const pattern = new RegExp(`(^|\\W)(${names.map(escapeRegex).join('|')})(\\W|$)`, 'i');
+    return { $or: PLACE_FIELDS.map((field) => ({ [field]: pattern })) };
+  });
+}
+
 export async function searchHotels(q) {
   const stay = await parseStay(q);
   const filter = { ...Hotel.publicFilter() };
   if (q.city) filter.cityKey = q.city.trim().toLowerCase();
+  // Not accepted by the public /hotels API (its schema is strict); set only by the chat assistant.
+  if (q.location) filter.$and = locationFilter(q.location);
   if (q.q) filter.hotelName = { $regex: escapeRegex(q.q), $options: 'i' };
   if (q.stars?.length) filter.starRating = { $in: q.stars.map(Number).filter((n) => n >= 1 && n <= 5) };
   else if (q.minStars) filter.starRating = { $gte: q.minStars };
