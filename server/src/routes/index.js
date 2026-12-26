@@ -14,9 +14,11 @@ import engagementRoutes from '../modules/engagement/routes/engagement.routes.js'
 import adminOTA from '../modules/admin/routes/ota.routes.js';
 import adminInventory from '../modules/admin/routes/inventory.routes.js';
 import adminGoogle from '../modules/admin/routes/google.routes.js';
+import chatRoutes from '../modules/chat/chat.routes.js';
 
 const router = Router();
 router.get('/ping', (_req, res) => res.json({ success: true, data: { pong: true } }));
+router.use('/chat', chatRoutes); // public AI assistant
 router.use('/auth', buildAuthRouter('customer'));
 router.use('/vendor/auth', buildAuthRouter('vendor'));
 router.use('/admin/auth', buildAuthRouter('admin'));

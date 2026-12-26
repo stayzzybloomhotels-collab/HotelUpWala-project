@@ -13,6 +13,7 @@ import ProfileAvatar from '../../components/ui/ProfileAvatar.jsx';
 import { PROPERTY_TYPES, VENDOR_PORTAL_URL } from '../../utils/constants.js';
 import { resolveMediaUrl } from '../../utils/format.js';
 import SeoHead from '../../seo/SeoHead.jsx';
+import ChatWidget from '../../components/common/ChatWidget.jsx';
 import { pageSeo } from '../../seo/hotelSeo.js';
 
 const DEFAULT_CONTACT = {
@@ -402,6 +403,8 @@ export default function CustomerLayout() {
           </div>
         </div>
       </footer>
+
+      <ChatWidget />
     </>
   );
 }

@@ -23,7 +23,9 @@ const schema = z.object({
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
-  BREVO_API_KEY: z.string().trim().optional(), 
+  GEMINI_API_KEY: z.string().trim().optional(), // AI chat assistant
+  GEMINI_MODEL: z.string().trim().default('gemini-3.5-flash-lite'),
+  BREVO_API_KEY: z.string().trim().optional(), // HTTPS email API; takes priority over SMTP
   EMAIL_HOST: z.string().optional(),
   EMAIL_PORT: z.coerce.number().default(587),
   EMAIL_USER: z.string().optional(),
