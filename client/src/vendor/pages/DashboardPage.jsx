@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
@@ -15,15 +14,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { InsightCharts, RevenueChart } from '../components/DashboardCharts.jsx';
 
 import { vendorService } from '../../services/vendorService.js';
 import { inr } from '../../utils/format.js';
@@ -201,27 +192,6 @@ export default function DashboardPage() {
         />
       )}
 
-      <section className="partner-welcome-banner">
-        <div className="partner-welcome-copy">
-          <span>HOTELUPWALA PARTNER</span>
-          <h2>Welcome to your business dashboard</h2>
-          <p>
-            Stay on top of reservations, property activity and your business
-            earnings.
-          </p>
-          <Link to={scoped("/vendor/properties")} className="partner-banner-link">
-            Manage your properties <ArrowRight size={15} />
-          </Link>
-        </div>
-        <div className="partner-banner-art" aria-hidden="true">
-          <div className="partner-banner-building">
-            <Hotel size={62} strokeWidth={1.15} />
-          </div>
-          <span className="partner-banner-spark partner-spark-one" />
-          <span className="partner-banner-spark partner-spark-two" />
-        </div>
-      </section>
-
       <div className="partner-section-heading">
         <div>
           <h2>Business performance</h2>
@@ -284,70 +254,10 @@ export default function DashboardPage() {
           <CardBody>
             {supportingLoading ? (
               <Loading message="Loading recent revenue activity..." />
-            ) : entries.length > 0 ? (
-              <div className="partner-chart-wrap">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={entries}
-                    margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
-                  >
-                    <CartesianGrid
-                      stroke="#edf1f5"
-                      strokeDasharray="4 4"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="date"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#8290a2', fontSize: 10 }}
-                    />
-                    <YAxis
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#8290a2', fontSize: 10 }}
-                      tickFormatter={(value) =>
-                        value >= 1000 ? `₹${Math.round(value / 1000)}k` : `₹${value}`
-                      }
-                      width={48}
-                    />
-                    <Tooltip
-                      formatter={(value) => inr(value)}
-                      contentStyle={{
-                        border: '1px solid #e8edf3',
-                        borderRadius: 10,
-                        fontSize: 12,
-                      }}
-                    />
-                    <Bar
-                      dataKey="gross"
-                      name="Gross booking"
-                      fill="#244d70"
-                      radius={[5, 5, 0, 0]}
-                      maxBarSize={30}
-                    />
-                    <Bar
-                      dataKey="net"
-                      name="Net change"
-                      fill="#f28a4b"
-                      radius={[5, 5, 0, 0]}
-                      maxBarSize={30}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
             ) : supporting.transactions === null ? (
-              <div className="partner-chart-empty">
-                <div><CircleDollarSign size={25} /></div>
-                <b>Revenue activity could not be loaded</b>
-                <span>Try again to refresh this information.</span>
-              </div>
+              <div className="partner-chart-empty"><b>Revenue activity could not be loaded</b></div>
             ) : (
-              <div className="partner-chart-empty">
-                <div><CircleDollarSign size={25} /></div>
-                <b>Revenue activity will appear here</b>
-                <span>Once financial entries are available, you can track them here.</span>
-              </div>
+              <RevenueChart entries={entries} />
             )}
           </CardBody>
         </Card>
@@ -391,6 +301,10 @@ export default function DashboardPage() {
           </CardBody>
         </Card>
       </div>
+
+      {!state.loading && !supportingLoading && (
+        <InsightCharts data={data} hotels={hotelList} bookings={bookings} />
+      )}
 
       <div className="partner-dashboard-lower-grid">
         <Card

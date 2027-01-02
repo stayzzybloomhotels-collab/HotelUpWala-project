@@ -5,6 +5,17 @@ import { Coupon, CouponRedemption, Hotel } from '../../../models/index.js';
 import { escapeRegex } from '../../../utils/slug.js';
 import { vendorOwnsHotel } from '../../../middlewares/auth.js';
 import { ROLES } from '../../../constants/index.js';
+import { getSettings } from '../../../services/settingsService.js';
+
+async function assertDiscountLimit(discountType, value) {
+  if (discountType !== 'percentage') return;
+  const settings = await getSettings();
+  if (value > settings.maxPercentageDiscount) {
+    throw ApiError.badRequest(`Percentage discounts cannot exceed ${settings.maxPercentageDiscount}%`, 'DISCOUNT_ABOVE_PLATFORM_LIMIT', {
+      maxPercentageDiscount: settings.maxPercentageDiscount,
+    });
+  }
+}
 
 async function ownedHotels(req, ids) {
   const unique = [...new Set(ids.map(String))];
@@ -19,6 +30,7 @@ async function ownedHotels(req, ids) {
 async function ownedPromotion(req, id) {
   const promotion = await Coupon.findOne({ _id: id, vendorId: req.vendor._id });
   if (!promotion) throw ApiError.notFound('Promotion not found', 'PROMOTION_NOT_FOUND');
+  if (req.user.role === ROLES.VENDOR_STAFF) await ownedHotels(req, promotion.applicableHotels || []);
   return promotion;
 }
 
@@ -28,7 +40,12 @@ export const list = asyncHandler(async (req, res) => {
     vendorId: req.vendor._id,
     ...(active !== undefined && { active }),
     ...(q && { code: { $regex: escapeRegex(q), $options: 'i' } }),
-    ...(req.user.role === ROLES.VENDOR_STAFF ? { applicableHotels: { $in: req.user.assignedHotels || [] } } : {}),
+    ...(req.user.role === ROLES.VENDOR_STAFF ? {
+      applicableHotels: {
+        $in: req.user.assignedHotels || [],
+        $not: { $elemMatch: { $nin: req.user.assignedHotels || [] } },
+      },
+    } : {}),
   };
   const [items, total] = await Promise.all([
     Coupon.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
@@ -38,6 +55,7 @@ export const list = asyncHandler(async (req, res) => {
 });
 
 export const create = asyncHandler(async (req, res) => {
+  await assertDiscountLimit(req.valid.body.discountType, req.valid.body.value);
   const applicableHotels = await ownedHotels(req, req.valid.body.applicableHotels);
   const promotion = await Coupon.create({
     ...req.valid.body,
@@ -50,6 +68,12 @@ export const create = asyncHandler(async (req, res) => {
 
 export const update = asyncHandler(async (req, res) => {
   const promotion = await ownedPromotion(req, req.valid.params.id);
+  if (req.valid.body.discountType !== undefined || req.valid.body.value !== undefined) {
+    await assertDiscountLimit(
+      req.valid.body.discountType ?? promotion.discountType,
+      req.valid.body.value ?? promotion.value,
+    );
+  }
   const validFrom = req.valid.body.validFrom ?? promotion.validFrom;
   const validTill = req.valid.body.validTill ?? promotion.validTill;
   if (validFrom && validTill && validTill <= validFrom) {

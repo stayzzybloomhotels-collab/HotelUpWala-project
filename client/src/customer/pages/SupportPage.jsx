@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Send } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import EmptyState from "../../components/ui/EmptyState.jsx";
 import ErrorState from "../../components/ui/ErrorState.jsx";
@@ -15,14 +15,18 @@ import { CustomerFrame } from "../components/CustomerFrame.jsx";
 export function SupportPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const disputeBookingId = searchParams.get("noShowDispute") === "1"
+    ? searchParams.get("bookingId") || ""
+    : "";
   const [tickets, setTickets] = useState([]);
   const [ticket, setTicket] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [form, setForm] = useState({
-    subject: "",
+    subject: disputeBookingId ? "No-show dispute" : "",
     message: "",
     category: "booking",
-    bookingId: "",
+    bookingId: disputeBookingId,
   });
   const [reply, setReply] = useState("");
   const [loading, setLoading] = useState(true);
@@ -55,10 +59,15 @@ export function SupportPage() {
     setBusy(true);
     setError("");
     try {
-      const created = await engagementService.createTicket("customer", {
-        ...form,
-        ...(form.bookingId ? { bookingId: form.bookingId } : {}),
-      });
+      const created = disputeBookingId
+        ? await engagementService.createNoShowDispute({
+            bookingId: disputeBookingId,
+            message: form.message,
+          })
+        : await engagementService.createTicket("customer", {
+            ...form,
+            ...(form.bookingId ? { bookingId: form.bookingId } : {}),
+          });
       toast.success("Support request submitted.");
       if (valueOf(created)) navigate(`/support/${valueOf(created)}`);
       else {
@@ -197,6 +206,11 @@ export function SupportPage() {
       <div className="customer-support-layout">
         <form className="customer-panel customer-form" onSubmit={createTicket}>
           <h2>Start a support request</h2>
+          {disputeBookingId && (
+            <p className="customer-note">
+              This request will be sent as a no-show dispute for the selected booking.
+            </p>
+          )}
           <label>
             Subject
             <input
@@ -205,6 +219,7 @@ export function SupportPage() {
               onChange={(e) => setForm({ ...form, subject: e.target.value })}
               minLength="5"
               maxLength="150"
+              readOnly={Boolean(disputeBookingId)}
               required
             />
           </label>
@@ -235,6 +250,7 @@ export function SupportPage() {
               className="huw-select"
               value={form.bookingId}
               onChange={(e) => setForm({ ...form, bookingId: e.target.value })}
+              disabled={Boolean(disputeBookingId)}
             >
               <option value="">No booking selected</option>
               {bookings.map((item) => (

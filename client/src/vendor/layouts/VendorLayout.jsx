@@ -10,7 +10,6 @@ import {
   ChevronDown,
   CircleHelp,
   CircleDollarSign,
-  CircleX,
   ClipboardList,
   DoorOpen,
   FileText,
@@ -22,16 +21,12 @@ import {
   LogIn,
   LogOut,
   Menu,
-  MessageSquareText,
   PanelLeftClose,
   PanelLeftOpen,
   Percent,
-  Plus,
   ReceiptText,
   Settings,
-  ShieldCheck,
   Star,
-  Ticket,
   TrendingUp,
   UsersRound,
   UserRound,
@@ -50,252 +45,77 @@ import '../../styles/vendor/layout.css';
 const navigationGroups = [
   {
     label: 'Overview',
+    items: [{ to: '/vendor/dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+  },
+  {
+    label: 'Property',
     items: [
-      {
-        to: '/vendor/dashboard',
-        label: 'Dashboard',
-        icon: LayoutDashboard,
-      },
-      {
-        to: '/vendor/analytics',
-        label: 'Business Analytics',
-        icon: BarChart3,
-      },
+      { to: '/vendor/properties', label: 'My Properties', icon: Building2 },
+      { to: '/vendor/modules/room-types', label: 'Rooms', icon: DoorOpen },
+      { to: '/vendor/modules/gallery', label: 'Photos', icon: Image },
+      { to: '/vendor/modules/amenities', label: 'Facilities & Rules', icon: ListChecks },
     ],
   },
   {
-    label: 'Property Management',
+    label: 'Bookings',
     items: [
-      {
-        to: '/vendor/properties',
-        label: 'My Properties',
-        icon: Building2,
-      },
-      {
-        to: '/vendor/properties/new',
-        label: 'Add New Property',
-        icon: Plus,
-      },
-      {
-        to: '/vendor/modules/room-types',
-        label: 'Room Types & Rooms',
-        icon: DoorOpen,
-      },
-      {
-        to: '/vendor/modules/gallery',
-        label: 'Photos & Gallery',
-        icon: Image,
-      },
-      {
-        to: '/vendor/modules/amenities',
-        label: 'Facilities & Amenities',
-        icon: ListChecks,
-      },
-      {
-        to: '/vendor/modules/policies',
-        label: 'Policies & Documents',
-        icon: FileText,
-      },
+      { to: '/vendor/bookings', label: 'All', icon: CalendarDays },
+      { to: '/vendor/upcoming-bookings', label: 'Upcoming', icon: CalendarDays },
+      { to: '/vendor/check-in', label: 'Check-in', icon: LogIn },
+      { to: '/vendor/check-out', label: 'Check-out', icon: LogOut },
+      { to: '/vendor/guest-management', label: 'Guests', icon: UsersRound },
+      { to: '/vendor/cancelled-bookings', label: 'Cancelled', icon: CalendarDays },
     ],
   },
   {
-    label: 'Bookings & Reservations',
+    label: 'Inventory',
     items: [
-      {
-        to: '/vendor/bookings',
-        label: 'All Bookings',
-        icon: CalendarDays,
-      },
-      {
-        to: '/vendor/upcoming-bookings',
-        label: 'Upcoming Bookings',
-        icon: CalendarDays,
-      },
-      {
-        to: '/vendor/check-in',
-        label: 'Check-in',
-        icon: LogIn,
-      },
-      {
-        to: '/vendor/check-out',
-        label: 'Check-out',
-        icon: LogOut,
-      },
-      {
-        to: '/vendor/guest-management',
-        label: 'Guest Management',
-        icon: UsersRound,
-      },
-      {
-        to: '/vendor/cancelled-bookings',
-        label: 'Cancelled Bookings',
-        icon: CircleX,
-      },
+      { to: '/vendor/inventory', label: 'Calendar & Rates', icon: CalendarRange },
+      { to: '/vendor/bulk-update', label: 'Bulk Update', icon: TrendingUp },
+      { to: '/vendor/stop-sell', label: 'Stop Sell', icon: CalendarDays },
     ],
   },
   {
-    label: 'Inventory & Pricing',
+    label: 'Payments',
     items: [
-      {
-        to: '/vendor/inventory',
-        label: 'Inventory Calendar',
-        icon: CalendarRange,
-      },
-      {
-        to: '/vendor/inventory?mode=availability',
-        label: 'Room Availability',
-        icon: DoorOpen,
-      },
-      {
-        to: '/vendor/inventory?mode=rates',
-        label: 'Rates & Pricing',
-        icon: CircleDollarSign,
-      },
-      {
-        to: '/vendor/inventory?mode=rate-plans',
-        label: 'Rate Plans',
-        icon: ListChecks,
-      },
-      {
-        to: '/vendor/inventory?mode=bulk',
-        label: 'Bulk Updates',
-        icon: TrendingUp,
-      },
-      {
-        to: '/vendor/inventory?mode=stop-sell',
-        label: 'Stop Sell & Closed Dates',
-        icon: CalendarDays,
-      },
+      { to: '/vendor/earnings', label: 'Earnings', icon: Wallet },
+      { to: '/vendor/booking-transactions', label: 'Transactions', icon: ReceiptText },
+      { to: '/vendor/settlements', label: 'Settlements', icon: BadgeDollarSign },
+      { to: '/vendor/invoices-statements', label: 'Statements', icon: FileText },
+      { to: '/vendor/commission-details', label: 'Commission', icon: Percent },
     ],
   },
   {
-    label: 'Revenue & Payments',
+    label: 'Marketing',
     items: [
-      {
-        to: '/vendor/earnings',
-        label: 'Earnings Overview',
-        icon: Wallet,
-      },
-      {
-        to: '/vendor/booking-transactions',
-        label: 'Booking Transactions',
-        icon: ReceiptText,
-      },
-      {
-        to: '/vendor/settlements',
-        label: 'Settlements',
-        icon: BadgeDollarSign,
-      },
-      {
-        to: '/vendor/invoices-statements',
-        label: 'Invoices & Statements',
-        icon: FileText,
-      },
-      {
-        to: '/vendor/commission-details',
-        label: 'Commission Details',
-        icon: Percent,
-      },
+      { to: '/vendor/promotions', label: 'Offers', icon: TrendingUp },
+      { to: '/vendor/reviews', label: 'Reviews', icon: Star },
     ],
   },
   {
-    label: 'Marketing & Guest Experience',
+    label: 'Reports',
     items: [
-      {
-        to: '/vendor/promotions',
-        label: 'Offers & Promotions',
-        icon: TrendingUp,
-      },
-      {
-        to: '/vendor/promotions?view=coupons-deals',
-        label: 'Coupons & Deals',
-        icon: Ticket,
-      },
-      {
-        to: '/vendor/reviews',
-        label: 'Reviews & Ratings',
-        icon: Star,
-      },
-      {
-        to: '/vendor/reviews?view=feedback',
-        label: 'Guest Feedback',
-        icon: MessageSquareText,
-      },
+      { to: '/vendor/analytics', label: 'Analytics', icon: BarChart3 },
+      { to: '/vendor/analytics?report=revenue', label: 'Revenue', icon: CircleDollarSign },
+      { to: '/vendor/analytics?report=occupancy', label: 'Occupancy', icon: Gauge },
+      { to: '/vendor/analytics?report=bookings', label: 'Booking', icon: ClipboardList },
+      { to: '/vendor/analytics?report=property', label: 'Property Performance', icon: Building2 },
     ],
   },
   {
-    label: 'Reports & Performance',
+    label: 'Account',
     items: [
-      {
-        to: '/vendor/analytics?report=revenue',
-        label: 'Revenue Reports',
-        icon: CircleDollarSign,
-      },
-      {
-        to: '/vendor/analytics?report=occupancy',
-        label: 'Occupancy Reports',
-        icon: Gauge,
-      },
-      {
-        to: '/vendor/analytics?report=bookings',
-        label: 'Booking Reports',
-        icon: ClipboardList,
-      },
-      {
-        to: '/vendor/analytics?report=property',
-        label: 'Property Performance',
-        icon: Building2,
-      },
-    ],
-  },
-  {
-    label: 'Account & Team',
-    items: [
-      {
-        to: '/vendor/profile',
-        label: 'Business Profile',
-        icon: UserRound,
-      },
-      {
-        to: '/vendor/staff-management',
-        label: 'Staff Management',
-        icon: UsersRound,
-      },
-      {
-        to: '/vendor/roles-permissions',
-        label: 'Roles & Permissions',
-        icon: ShieldCheck,
-      },
-      {
-        to: '/vendor/notifications',
-        label: 'Notifications',
-        icon: Bell,
-      },
-      {
-        to: '/vendor/account-settings',
-        label: 'Account Settings',
-        icon: Settings,
-      },
+      { to: '/vendor/profile', label: 'Business Profile & KYC', icon: UserRound },
+      { to: '/vendor/staff-management', label: 'Staff & Roles', icon: UsersRound },
+      { to: '/vendor/notifications', label: 'Notifications', icon: Bell },
+      { to: '/vendor/account-settings', label: 'Settings', icon: Settings },
     ],
   },
   {
     label: 'Support',
     items: [
-      {
-        to: '/vendor/support',
-        label: 'Help & Support',
-        icon: CircleHelp,
-      },
-      {
-        to: '/vendor/support?view=tickets',
-        label: 'Support Tickets',
-        icon: MessageSquareText,
-      },
-      {
-        to: '/vendor/help-centre',
-        label: 'Help Centre',
-        icon: LifeBuoy,
-      },
+      { to: '/vendor/support', label: 'Help & Support', icon: CircleHelp },
+      { to: '/vendor/help-centre', label: 'Help Centre', icon: LifeBuoy },
     ],
   },
 ];
@@ -325,7 +145,17 @@ const routeContexts = [
 ];
 
 const NAV_BASE = 'https://hotelupwala.local';
+const PROPERTY_STORAGE_KEY = 'vendor.selectedPropertyId';
+const ALL_PROPERTIES = '__all__';
 const navItems = navigationGroups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })));
+
+function readStoredPropertyId() {
+  try {
+    return window.localStorage.getItem(PROPERTY_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 // The sidebar item that exactly matches the page. Several items share one path and differ only by
 // query (?mode=, ?view=, ?report=), so the item that matches the most query values wins.
@@ -386,9 +216,10 @@ export default function VendorLayout() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [properties, setProperties] = useState([]);
-  const [, setPropertiesLoading] = useState(true);
+  const [propertiesLoading, setPropertiesLoading] = useState(true);
   const profileRef = useRef(null);
-  const propertyId = searchParams.get('propertyId') || '';
+  const [selectedPropertyId, setSelectedPropertyId] = useState(readStoredPropertyId);
+  const propertyId = searchParams.get('propertyId') || (selectedPropertyId === ALL_PROPERTIES ? '' : selectedPropertyId);
 
   useEffect(() => {
     let active = true;
@@ -404,6 +235,36 @@ export default function VendorLayout() {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (propertiesLoading) return;
+    const propertyIds = properties.map((property) => String(property?._id || property?.id || '')).filter(Boolean);
+    const requestedId = searchParams.get('propertyId') || '';
+    const nextId = propertyIds.includes(requestedId)
+      ? requestedId
+      : requestedId
+        ? propertyIds.includes(selectedPropertyId) ? selectedPropertyId : propertyIds[0] || ''
+        : selectedPropertyId === ALL_PROPERTIES
+          ? ALL_PROPERTIES
+          : propertyIds.includes(selectedPropertyId) ? selectedPropertyId : propertyIds[0] || '';
+    if (nextId !== selectedPropertyId) setSelectedPropertyId(nextId);
+    try {
+      if (nextId) window.localStorage.setItem(PROPERTY_STORAGE_KEY, nextId);
+      else window.localStorage.removeItem(PROPERTY_STORAGE_KEY);
+    } catch {
+      // Property selection still works for the current page when storage is unavailable.
+    }
+    if (requestedId && !propertyIds.includes(requestedId)) {
+      const next = new URLSearchParams(searchParams);
+      if (nextId) next.set('propertyId', nextId);
+      else next.delete('propertyId');
+      setSearchParams(next, { replace: true });
+    } else if (!requestedId && nextId && nextId !== ALL_PROPERTIES) {
+      const next = new URLSearchParams(searchParams);
+      next.set('propertyId', nextId);
+      setSearchParams(next, { replace: true });
+    }
+  }, [properties, propertiesLoading, searchParams, selectedPropertyId, setSearchParams]);
 
   useEffect(() => {
     let active = true;
@@ -486,6 +347,13 @@ export default function VendorLayout() {
     const next = new URLSearchParams(searchParams);
     if (value) next.set('propertyId', value);
     else next.delete('propertyId');
+    setSelectedPropertyId(value || ALL_PROPERTIES);
+    try {
+      if (value) window.localStorage.setItem(PROPERTY_STORAGE_KEY, value);
+      else window.localStorage.setItem(PROPERTY_STORAGE_KEY, ALL_PROPERTIES);
+    } catch {
+      // Keep the selection in the URL if browser storage is unavailable.
+    }
     setSearchParams(next, { replace: true });
   };
 
@@ -578,7 +446,24 @@ export default function VendorLayout() {
             <strong>{routeTitle}</strong>
           </div>
           <div className="vendor-topbar-tools" style={{ flex: 1, minWidth: 0 }}>
+            {properties.length > 1 && (
+              <label className="vendor-property-select">
+                <span className="vendor-visually-hidden">Selected property</span>
+                <select
+                  aria-label="Selected property"
+                  value={propertyId || ALL_PROPERTIES}
+                  onChange={(event) => setPropertyFilter(event.target.value === ALL_PROPERTIES ? '' : event.target.value)}
+                >
+                  <option value={ALL_PROPERTIES}>All properties</option>
+                  {properties.map((property) => {
+                    const id = String(property?._id || property?.id || '');
+                    return <option key={id} value={id}>{property.hotelName || property.name || 'Property'}</option>;
+                  })}
+                </select>
+              </label>
+            )}
             <VendorSearch
+              className="vendor-search"
               pages={navItems}
               properties={properties}
               propertyId={propertyId}

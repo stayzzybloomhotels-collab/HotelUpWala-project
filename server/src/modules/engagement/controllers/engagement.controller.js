@@ -364,6 +364,21 @@ async function ownedTicket(req, id) {
 }
 export const createTicket = asyncHandler(async (req, res) => {
   const b = req.valid.body;
+  if (b.hotelId) {
+    const hotel = await Hotel.findById(b.hotelId).select('_id vendorId deletedAt');
+    if (!hotel || hotel.deletedAt) throw ApiError.notFound('Property not found', 'HOTEL_NOT_FOUND');
+    if (['vendor', 'vendor_staff'].includes(req.user.role)) {
+      const ownsProperty = req.user.role === 'vendor'
+        ? String((await Vendor.findOne({ userId: req.user._id }).select('_id'))?._id) === String(hotel.vendorId)
+        : vendorOwnsHotel(req, hotel._id);
+      if (!ownsProperty) {
+        throw ApiError.forbidden('You cannot attach a support request to this property', 'PROPERTY_ACCESS_DENIED');
+      }
+    }
+    if (req.user.role === 'customer' && !(await Hotel.exists({ _id: hotel._id, ...Hotel.publicFilter() }))) {
+      throw ApiError.notFound('Property not found', 'HOTEL_NOT_FOUND');
+    }
+  }
   if (b.bookingId) {
     const filter = ["vendor", "vendor_staff"].includes(req.user.role)
       ? { _id: b.bookingId, vendorId: req.vendor._id }
@@ -376,6 +391,7 @@ export const createTicket = asyncHandler(async (req, res) => {
     userId: req.user._id,
     userRole: req.user.role,
     bookingId: b.bookingId,
+    hotelId: b.hotelId,
     subject: b.subject,
     category: b.category,
     priority: b.priority || "normal",
@@ -403,6 +419,43 @@ export const createTicket = asyncHandler(async (req, res) => {
   });
   created(res, t);
 });
+
+export const createNoShowDispute = asyncHandler(async (req, res) => {
+  const { bookingId, message } = req.valid.body;
+  const booking = await Booking.findOne({ _id: bookingId, customerId: req.user._id });
+  if (!booking) throw ApiError.notFound("Booking not found", "BOOKING_NOT_FOUND");
+  if (!booking.noShow) throw ApiError.conflict("Only bookings recorded as no-shows can be disputed", "BOOKING_NOT_MARKED_NO_SHOW");
+  const subject = `No-show dispute for ${booking.bookingNumber}`;
+  const ticket = await SupportTicket.create({
+    ticketNumber: `TKT-${randomCode(6)}`,
+    userId: req.user._id,
+    userRole: req.user.role,
+    bookingId: booking._id,
+    subject,
+    category: "booking",
+    priority: "high",
+    messages: [{ senderId: req.user._id, senderRole: req.user.role, message }],
+  });
+  await notifyAdmins({
+    type: "support_ticket",
+    title: `No-show dispute ${ticket.ticketNumber}`,
+    message: subject,
+    data: { ticketId: ticket._id, bookingId: booking._id },
+  });
+  void sendToSupport({
+    subject: `New ticket ${ticket.ticketNumber}: ${subject}`,
+    replyTo: req.user.email,
+    fields: {
+      Ticket: ticket.ticketNumber,
+      From: req.user.name,
+      Email: req.user.email,
+      Role: req.user.role,
+      Category: "booking",
+      Message: message,
+    },
+  });
+  created(res, ticket);
+});
 export const myTickets = asyncHandler(async (req, res) => {
   const { page, limit, status } = req.valid.query;
   const f = { userId: req.user._id, ...(status && { status }) };
@@ -412,14 +465,17 @@ export const myTickets = asyncHandler(async (req, res) => {
       .skip((page - 1) * limit)
       .limit(limit)
       .select("-messages")
+      .populate('hotelId', 'hotelName')
       .lean(),
     SupportTicket.countDocuments(f),
   ]);
   paginated(res, items, { page, limit, total });
 });
-export const getTicket = asyncHandler(async (req, res) =>
-  ok(res, await ownedTicket(req, req.valid.params.id)),
-);
+export const getTicket = asyncHandler(async (req, res) => {
+  const ticket = await ownedTicket(req, req.valid.params.id);
+  await ticket.populate('hotelId', 'hotelName');
+  ok(res, ticket);
+});
 export const replyTicket = asyncHandler(async (req, res) => {
   const t = await ownedTicket(req, req.valid.params.id);
   if (t.status === "closed")

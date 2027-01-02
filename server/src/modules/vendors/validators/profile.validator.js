@@ -17,6 +17,15 @@ export const kycDetails = z.object({
     bankName: z.string().trim().min(2).max(100), branch: z.string().trim().max(100).optional(), upiId: z.string().trim().max(100).optional(),
   }).optional(),
 }).strict();
+export const bankChangeRequest = z.object({
+  accountHolderName: z.string().trim().min(2).max(100),
+  accountNumber: z.string().trim().regex(/^\d{9,18}$/, 'Account number must be 9-18 digits'),
+  ifsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC'),
+  bankName: z.string().trim().min(2).max(100),
+  branch: z.string().trim().max(100).optional(),
+  upiId: z.string().trim().max(100).optional(),
+}).strict();
+export const bankChangeRequestParams = z.object({ requestId: c.objectId }).strict();
 
 export const vendorProfile = z.object({
   ownerName: z.string().trim().min(2).max(100).optional(), businessMobile: c.mobile.optional(), businessEmail: c.email.optional(), about: z.string().trim().max(1500).optional(),

@@ -106,11 +106,84 @@ export const submitKyc = asyncHandler(async (req, res) => {
   ok(res, { kycStatus: v.kycStatus, approvalStatus: v.approvalStatus });
 });
 
+export const requestBankChange = asyncHandler(async (req, res) => {
+  const v = req.vendor;
+  if (v.approvalStatus !== VENDOR_STATUS.APPROVED || v.kycStatus !== KYC_STATUS.VERIFIED) {
+    throw ApiError.conflict('Bank changes require an approved vendor with verified KYC', 'BANK_CHANGE_LOCKED');
+  }
+  if (v.bankChangeRequests.some((request) => request.status === 'pending')) {
+    throw ApiError.conflict('A bank account change is already awaiting review', 'CHANGE_REQUEST_PENDING');
+  }
+  const b = req.valid.body;
+  const file = req.file;
+  const proof = await saveFile({
+    buffer: file.buffer,
+    mimetype: file.mimetype,
+    originalName: file.originalname,
+    folder: `bank-change-proof/${v._id}`,
+    visibility: 'private',
+  });
+  const request = v.bankChangeRequests.create({
+    changes: {
+      accountHolderName: b.accountHolderName,
+      accountNumberEnc: encrypt(b.accountNumber),
+      accountLast4: b.accountNumber.slice(-4),
+      ifscEnc: encrypt(b.ifsc),
+      ifscLast4: b.ifsc.slice(-4),
+      bankName: b.bankName,
+      branch: b.branch,
+      upiId: b.upiId,
+    },
+    proof: {
+      storage: proof.storage,
+      url: proof.url,
+      publicId: proof.publicId,
+      originalName: file.originalname.slice(0, 120),
+      mimeType: file.mimetype,
+      size: file.size,
+    },
+    submittedBy: req.user._id,
+  });
+  v.bankChangeRequests.push(request);
+  await v.save();
+  await notifyAdmins({
+    type: 'vendor_bank_change_submitted',
+    title: 'Vendor bank change awaiting review',
+    message: `${v.businessName} submitted a bank account change request`,
+    data: { vendorId: v._id, requestId: request._id },
+  });
+  created(res, { id: request._id, status: request.status, submittedAt: request.submittedAt });
+});
+
+export const withdrawBankChange = asyncHandler(async (req, res) => {
+  const request = req.vendor.bankChangeRequests.id(req.valid.params.requestId);
+  if (!request) throw ApiError.notFound('Bank change request not found', 'CHANGE_REQUEST_NOT_FOUND');
+  if (request.status !== 'pending') throw ApiError.conflict('Only pending bank change requests can be withdrawn', 'INVALID_STATE');
+  request.status = 'withdrawn';
+  await req.vendor.save();
+  if (request.proof?.publicId) {
+    await deleteFile({ storage: request.proof.storage, publicId: request.proof.publicId, resourceType: request.proof.mimeType === 'application/pdf' ? 'raw' : 'image' });
+  }
+  ok(res, { id: request._id, status: request.status });
+});
+
 export const kycStatus = asyncHandler(async (req, res) => {
   const v = req.vendor;
   ok(res, {
     approvalStatus: v.approvalStatus, kycStatus: v.kycStatus, kycRemarks: v.kycRemarks, rejectionReason: v.rejectionReason, kycSubmittedAt: v.kycSubmittedAt, kycReviewedAt: v.kycReviewedAt,
     hasPan: Boolean(v.pan?.numberEnc), hasBank: Boolean(v.bank?.accountNumberEnc), gstin: v.GSTIN,
     documents: v.kycDocuments.map((d) => ({ _id: d._id, type: d.type, status: d.status, remarks: d.remarks, originalName: d.originalName, uploadedAt: d.uploadedAt })),
+    bankChangeRequests: v.bankChangeRequests.map((request) => ({
+      _id: request._id,
+      status: request.status,
+      submittedAt: request.submittedAt,
+      rejectionReason: request.rejectionReason,
+      newBank: {
+        accountHolderName: request.changes?.accountHolderName,
+        accountNumberMasked: request.changes?.accountLast4 ? `••••${request.changes.accountLast4}` : undefined,
+        bankName: request.changes?.bankName,
+        ifscLast4: request.changes?.ifscLast4,
+      },
+    })),
   });
 });

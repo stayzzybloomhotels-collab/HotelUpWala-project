@@ -195,7 +195,7 @@ export const categories = asyncHandler(async (_req, res) => {
   ]);
   ok(res, categoryList(cats, stats.dimensions));
 });
-export const amenities = asyncHandler(async (_req, res) => ok(res, await Amenity.find({ active: true }).sort({ order: 1 }).select('name slug icon group filterable').lean()));
+export const amenities = asyncHandler(async (_req, res) => ok(res, await Amenity.find({ active: true }).sort({ order: 1 }).select('name slug icon group type filterable').lean()));
 const activeOffers = (now) => Coupon.find({
   active: true,
   isPublic: true,

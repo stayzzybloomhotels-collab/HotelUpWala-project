@@ -25,6 +25,7 @@ r.post('/notifications/:id/read', authenticate, validate({ params: idParam }), c
 // support (customer + vendor)
 r.use('/support', authenticate, authorize('customer', 'vendor', 'vendor_staff'));
 r.post('/support/tickets', validate({ body: v.ticketBody }), c.createTicket);
+r.post('/support/tickets/no-show-dispute', authorize('customer'), validate({ body: v.noShowDisputeBody }), c.createNoShowDispute);
 r.get('/support/tickets', validate({ query: v.ticketQuery }), c.myTickets);
 r.get('/support/tickets/:id', validate({ params: idParam }), c.getTicket);
 r.post('/support/tickets/:id/messages', validate({ params: idParam, body: v.messageBody }), c.replyTicket);

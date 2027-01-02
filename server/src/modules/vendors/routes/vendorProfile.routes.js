@@ -17,6 +17,8 @@ r.put('/kyc/details', requireVendorOwner, validate({ body: v.kycDetails }), c.sa
 r.post('/kyc/documents', requireVendorOwner, ...uploadDocument('document'), requireFiles, c.addKycDocument);
 r.delete('/kyc/documents/:id', requireVendorOwner, validate({ params: idParam }), c.deleteKycDocument);
 r.post('/kyc/submit', requireVendorOwner, c.submitKyc);
+r.post('/bank-change-requests', requireVendorOwner, ...uploadDocument('proof'), requireFiles, validate({ body: v.bankChangeRequest }), c.requestBankChange);
+r.delete('/bank-change-requests/:requestId', requireVendorOwner, validate({ params: v.bankChangeRequestParams }), c.withdrawBankChange);
 
 r.get('/staff', ...vendorGuard, requireVendorOwner, validate({ query: pageQuery }), staff.listStaff);
 r.post('/staff', ...vendorGuard, requireVendorOwner, validate({ body: v.staffCreate }), staff.createStaff);

@@ -14,7 +14,7 @@ import { evaluateCoupon, reserveCoupon, releaseCoupon, markCouponApplied } from 
 import { computeRefund, hasCheckInPassed, standardPolicy } from './cancellation.service.js';
 import * as ledger from '../../payouts/services/ledger.service.js';
 import { createRefund, processRefund } from '../../payments/services/refund.service.js';
-import { notify, notifyVendorOwner } from '../../notifications/services/notification.service.js';
+import { notify, notifyAdmins, notifyVendorOwner } from '../../notifications/services/notification.service.js';
 import { emitToVendor } from '../../../sockets/index.js';
 import { bookingConfirmedEmail, bookingPendingVendorEmail, bookingCancelledEmail, vendorNewBookingEmail } from '../../../templates/email.js';
 import { audit } from '../../audit/services/audit.service.js';
@@ -265,10 +265,14 @@ export async function cancelBooking(bookingId, actor, { reason, overridePercent,
   const b0 = await Booking.findById(bookingId);
   if (!b0) throw ApiError.notFound('Booking not found');
   const by = actor.user; const mode = actor.mode;
+  const cancellationReason = typeof reason === 'string' ? reason.trim() : '';
+  if (mode === 'vendor' && !noShow && cancellationReason.length < 3) {
+    throw ApiError.badRequest('A reason is required to reject or cancel a booking', 'VENDOR_CANCELLATION_REASON_REQUIRED');
+  }
 
   if (b0.bookingStatus === S.PAYMENT_PENDING) {
     await runInTransaction(async (session) => {
-      await transition(b0._id, S.PAYMENT_PENDING, S.FAILED, { inventoryState: 'released', holdExpiresAt: null, cancellationReason: reason || 'Checkout abandoned' }, { by, reason: reason || 'checkout cancelled', session });
+      await transition(b0._id, S.PAYMENT_PENDING, S.FAILED, { inventoryState: 'released', holdExpiresAt: null, cancellationReason: cancellationReason || 'Checkout abandoned' }, { by, reason: cancellationReason || 'checkout cancelled', session });
       await releaseHold(b0.roomId, nightsOf(b0), b0.roomQuantity, { session });
       await releaseCoupon(b0._id, { session });
     });
@@ -283,15 +287,15 @@ export async function cancelBooking(bookingId, actor, { reason, overridePercent,
 
   const result = await runInTransaction(async (session) => {
     const nb = await transition(b0._id, b0.bookingStatus, S.CANCELLED, {
-      cancellationReason: reason, noShow, inventoryState: 'released',
+      cancellationReason, noShow, inventoryState: 'released',
       cancellationDetails: { cancelledBy: by._id, cancelledByRole: by.role, cancelledAt: now, hoursBeforeCheckIn: calc.hoursBeforeCheckIn, refundPercent: calc.refundPercent, refundAmount: calc.refundAmount, penaltyAmount: calc.penaltyAmount },
-    }, { by, reason, session });
+    }, { by, reason: cancellationReason, session });
     const releasable = nightsOf(b0).filter((n) => n >= todayIST()); // past nights of a no-show cannot be resold
     await releaseBooked(b0.roomId, releasable, b0.roomQuantity, { session });
     await ledger.onCancelled(nb, calc.refundPercent, { session });
     let refund = null; let out = nb;
     if (calc.refundAmount > 0) {
-      refund = await createRefund({ booking: nb, amount: calc.refundAmount, percent: calc.refundPercent, reason: reason || `Cancelled by ${mode}`, type: noShow ? 'cancellation' : mode === 'vendor' ? 'vendor_rejected' : mode === 'admin' ? 'admin_manual' : 'cancellation', initiatedBy: by._id, session });
+      refund = await createRefund({ booking: nb, amount: calc.refundAmount, percent: calc.refundPercent, reason: cancellationReason || `Cancelled by ${mode}`, type: noShow ? 'cancellation' : mode === 'vendor' ? 'vendor_rejected' : mode === 'admin' ? 'admin_manual' : 'cancellation', initiatedBy: by._id, session });
       out = await transition(nb._id, S.CANCELLED, S.REFUND_PENDING, { refundStatus: 'pending' }, { by, reason: 'refund initiated', session });
     }
     return { booking: out, refund };
@@ -301,6 +305,25 @@ export async function cancelBooking(bookingId, actor, { reason, overridePercent,
   await notify(final.customerId, { type: 'booking_cancelled', title: 'Booking cancelled', message: `${final.bookingNumber} was cancelled. Refund: ₹${calc.refundAmount}.`, data: { bookingId: final._id }, email: (u) => bookingCancelledEmail({ name: u.name, b: final }) });
   const vendor = await Vendor.findById(final.vendorId);
   if (vendor && mode !== 'vendor') await notifyVendorOwner(vendor, { type: 'booking_cancelled', title: 'Booking cancelled', message: `${final.bookingNumber} was cancelled`, data: { bookingId: final._id } });
+  if (vendor && mode === 'vendor' && !noShow) {
+    const updatedVendor = await Vendor.findByIdAndUpdate(vendor._id, { $inc: { vendorCancellationCount: 1 } }, { returnDocument: 'after' });
+    const settings = await getSettings();
+    if (updatedVendor.vendorCancellationCount >= settings.vendorCancellationFlagThreshold) {
+      const flaggedVendor = await Vendor.findOneAndUpdate(
+        { _id: vendor._id, vendorCancellationFlaggedAt: { $exists: false } },
+        { $set: { vendorCancellationFlaggedAt: new Date() } },
+        { returnDocument: 'after' },
+      );
+      if (flaggedVendor) {
+        await notifyAdmins({
+          type: 'vendor_cancellation_threshold',
+          title: 'Vendor cancellation threshold reached',
+          message: `${vendor.businessName} has cancelled or rejected ${updatedVendor.vendorCancellationCount} bookings.`,
+          data: { vendorId: vendor._id, cancellationCount: updatedVendor.vendorCancellationCount, threshold: settings.vendorCancellationFlagThreshold },
+        });
+      }
+    }
+  }
   return { booking: final, refund: result.refund, calc };
 }
 
@@ -328,7 +351,7 @@ export async function decideCancellationRequest(bookingId, admin, { approve, ref
 // ------------------------------------------------------------------ vendor operations
 export async function vendorDecide(b, vendorUser, accept, reason) {
   if (b.bookingStatus !== S.PENDING) throw ApiError.conflict('Only bookings awaiting confirmation can be accepted or rejected', 'ILLEGAL_TRANSITION');
-  if (!accept) return cancelBooking(b._id, { user: vendorUser, mode: 'vendor' }, { reason: reason || 'Rejected by hotel', fullRefund: true });
+  if (!accept) return cancelBooking(b._id, { user: vendorUser, mode: 'vendor' }, { reason, fullRefund: true });
   await runInTransaction(async (session) => {
     const nb = await transition(b._id, S.PENDING, S.CONFIRMED, { 'vendorApproval.decidedAt': new Date(), 'vendorApproval.decidedBy': vendorUser._id }, { by: vendorUser, reason: 'accepted by hotel', session });
     await finalizeConfirmed(nb, session);

@@ -1386,7 +1386,18 @@
     display: none;
   }
   .vendor-topbar-tools {
+    display: flex;
+    flex: 0 1 auto !important;
+    margin-left: 8px;
+  }
+  .vendor-search {
     display: none;
+  }
+  .vendor-property-select {
+    max-width: 128px;
+  }
+  .vendor-property-select select {
+    max-width: 108px;
   }
   .v-stat-grid {
     gap: 9px;

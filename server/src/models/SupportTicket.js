@@ -11,6 +11,7 @@ const schema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   userRole: { type: String, enum: ['customer', 'vendor'], required: true },
   bookingId: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking' },
+  hotelId: { type: mongoose.Schema.Types.ObjectId, ref: 'Hotel' },
   subject: { type: String, required: true, maxlength: 150 },
   category: { type: String, enum: ['booking', 'payment', 'refund', 'property', 'account', 'payout', 'other'], default: 'other' },
   priority: { type: String, enum: ['low', 'normal', 'high'], default: 'normal' },

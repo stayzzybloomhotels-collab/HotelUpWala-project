@@ -19,6 +19,7 @@ export const notificationQuery = c.pageQuery.extend({
   (query) => !query.from || !query.to || query.from <= query.to,
   { message: 'to must be on or after from', path: ['to'] }
 );
-export const ticketBody = z.object({ subject: z.string().trim().min(5).max(150), message: z.string().trim().min(10).max(3000), category: z.enum(['booking', 'payment', 'refund', 'property', 'account', 'payout', 'other']).default('other'), priority: z.enum(['low', 'normal', 'high']).optional(), bookingId: c.objectId.optional() }).strict();
+export const ticketBody = z.object({ subject: z.string().trim().min(5).max(150), message: z.string().trim().min(10).max(3000), category: z.enum(['booking', 'payment', 'refund', 'property', 'account', 'payout', 'other']).default('other'), priority: z.enum(['low', 'normal', 'high']).optional(), bookingId: c.objectId.optional(), hotelId: c.objectId.optional() }).strict();
+export const noShowDisputeBody = z.object({ bookingId: c.objectId, message: z.string().trim().min(10).max(3000) }).strict();
 export const ticketQuery = c.pageQuery.extend({ status: z.enum(['open', 'in_progress', 'resolved', 'closed']).optional() }).strict();
 export const messageBody = z.object({ message: z.string().trim().min(2).max(3000) }).strict();

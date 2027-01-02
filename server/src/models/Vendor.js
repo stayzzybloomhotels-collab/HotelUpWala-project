@@ -22,6 +22,23 @@ const profileChangeRequestSchema = new mongoose.Schema({
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   rejectionReason: String,
 });
+const bankChangeRequestSchema = new mongoose.Schema({
+  changes: { type: mongoose.Schema.Types.Mixed, required: true },
+  proof: {
+    storage: { type: String, enum: ['cloudinary', 'local'], required: true },
+    url: String,
+    publicId: String,
+    originalName: String,
+    mimeType: String,
+    size: Number,
+  },
+  status: { type: String, enum: ['pending', 'approved', 'rejected', 'withdrawn'], default: 'pending' },
+  submittedAt: { type: Date, default: Date.now },
+  submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: Date,
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  rejectionReason: String,
+});
 
 const vendorSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
@@ -35,6 +52,7 @@ const vendorSchema = new mongoose.Schema({
     postalCode: { type: String, trim: true }, country: { type: String, default: 'India' },
   },
   profileChangeRequests: { type: [profileChangeRequestSchema], default: [] },
+  bankChangeRequests: { type: [bankChangeRequestSchema], default: [] },
   about: { type: String, maxlength: 1500 },
   logo: { url: String, publicId: String },
   GSTIN: { type: String, uppercase: true, trim: true, match: /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/ },
@@ -70,6 +88,8 @@ const vendorSchema = new mongoose.Schema({
     setAt: Date,
   },
   rating: { type: Number, default: 0 },
+  vendorCancellationCount: { type: Number, default: 0, min: 0 },
+  vendorCancellationFlaggedAt: Date,
   // Short-lived lock that serialises balance-changing operations (payout requests) per vendor.
   balanceLock: { token: String, until: Date },
 }, { timestamps: true });
@@ -84,6 +104,27 @@ vendorSchema.set('toJSON', {
     delete r.__v; delete r.balanceLock;
     if (r.pan) { delete r.pan.numberEnc; }
     if (r.bank) { delete r.bank.accountNumberEnc; delete r.bank.ifscEnc; }
+    if (r.bankChangeRequests) {
+      r.bankChangeRequests = r.bankChangeRequests.map((request) => {
+        const changes = request.changes || {};
+        return {
+          ...request,
+          changes: {
+            accountHolderName: changes.accountHolderName,
+            accountNumberMasked: changes.accountLast4 ? `••••${changes.accountLast4}` : undefined,
+            bankName: changes.bankName,
+            branch: changes.branch,
+            upiId: changes.upiId,
+            ifscLast4: changes.ifscLast4,
+          },
+          proof: request.proof ? {
+            originalName: request.proof.originalName,
+            mimeType: request.proof.mimeType,
+            size: request.proof.size,
+          } : undefined,
+        };
+      });
+    }
     if (r.kycDocuments) r.kycDocuments = r.kycDocuments.map(({ url, publicId, ...rest }) => rest); // eslint-disable-line no-unused-vars
     return r;
   },

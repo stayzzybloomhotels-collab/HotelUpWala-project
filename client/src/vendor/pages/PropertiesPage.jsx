@@ -103,25 +103,29 @@ export default function PropertiesPage() {
           <Link className="v-btn secondary small" title="View property" to={`/vendor/properties/${recordId(hotel)}`}>
             <Eye size={14} />
           </Link>
-          <Link className="v-btn secondary small" title="Edit property" to={`/vendor/properties/${recordId(hotel)}/edit`}>
-            <Pencil size={14} />
-          </Link>
-          <button
-            className="v-btn secondary small"
-            disabled={busy === recordId(hotel)}
-            onClick={() => toggleActive(hotel)}
-            title={hotel.isActive ? 'Pause property' : 'Activate property'}
-          >
-            {hotel.isActive ? 'Pause' : 'Activate'}
-          </button>
-          <button
-            className="v-btn danger small"
-            disabled={busy === recordId(hotel)}
-            onClick={() => remove(hotel)}
-            title="Delete property"
-          >
-            <Trash2 size={13} />
-          </button>
+          {['draft', 'rejected'].includes(hotel.approvalStatus) && (
+            <>
+              <Link className="v-btn secondary small" title="Edit property" to={`/vendor/properties/${recordId(hotel)}/edit`}>
+                <Pencil size={14} />
+              </Link>
+              <button
+                className="v-btn secondary small"
+                disabled={busy === recordId(hotel)}
+                onClick={() => toggleActive(hotel)}
+                title={hotel.isActive ? 'Pause property' : 'Activate property'}
+              >
+                {hotel.isActive ? 'Pause' : 'Activate'}
+              </button>
+              <button
+                className="v-btn danger small"
+                disabled={busy === recordId(hotel)}
+                onClick={() => remove(hotel)}
+                title="Delete property"
+              >
+                <Trash2 size={13} />
+              </button>
+            </>
+          )}
         </div>
       ),
     },

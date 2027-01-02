@@ -4,7 +4,7 @@ import ApiError from '../../../utils/ApiError.js';
 import { Vendor, Hotel, User, Booking } from '../../../models/index.js';
 import { escapeRegex } from '../../../utils/slug.js';
 import { decrypt, maskTail } from '../../../utils/crypto.js';
-import { privateAccess } from '../../../services/storageService.js';
+import { privateAccess, deleteFile } from '../../../services/storageService.js';
 import { notify } from '../../notifications/services/notification.service.js';
 import { audit } from '../../audit/services/audit.service.js';
 import { decisionEmail } from '../../../templates/email.js';
@@ -12,7 +12,8 @@ import { VENDOR_STATUS, KYC_STATUS } from '../../../constants/index.js';
 
 const summary = (v) => ({ id: v._id, businessName: v.businessName, ownerName: v.ownerName, businessEmail: v.businessEmail, businessMobile: v.businessMobile, city: v.businessAddress?.city,
   approvalStatus: v.approvalStatus, kycStatus: v.kycStatus, kycSubmittedAt: v.kycSubmittedAt, commission: v.commission,
-  profileChangePending: v.profileChangeRequests?.some((request) => request.status === 'pending') || false, createdAt: v.createdAt });
+  profileChangePending: v.profileChangeRequests?.some((request) => request.status === 'pending') || false,
+  bankChangePending: v.bankChangeRequests?.some((request) => request.status === 'pending') || false, createdAt: v.createdAt });
 
 export const list = asyncHandler(async (req, res) => {
   const { page, limit, q, status, kycStatus } = req.valid.query;
@@ -149,4 +150,89 @@ export const decideProfileChange = asyncHandler(async (req, res) => {
     data: { vendorId: v._id },
   });
   ok(res, summary(v));
+});
+
+export const listBankChangeRequests = asyncHandler(async (_req, res) => {
+  const vendors = await Vendor.find({ 'bankChangeRequests.status': 'pending' }).select('businessName bank bankChangeRequests').lean();
+  const items = vendors.flatMap((vendor) => (vendor.bankChangeRequests || [])
+    .filter((request) => request.status === 'pending')
+    .map((request) => ({
+      vendorId: vendor._id,
+      businessName: vendor.businessName,
+      requestId: request._id,
+      submittedAt: request.submittedAt,
+      oldBank: vendor.bank ? {
+        accountHolderName: vendor.bank.accountHolderName,
+        accountNumberMasked: vendor.bank.accountLast4 ? `••••${vendor.bank.accountLast4}` : undefined,
+        bankName: vendor.bank.bankName,
+      } : undefined,
+      newBank: {
+        accountHolderName: request.changes?.accountHolderName,
+        accountNumberMasked: request.changes?.accountLast4 ? `••••${request.changes.accountLast4}` : undefined,
+        bankName: request.changes?.bankName,
+        branch: request.changes?.branch,
+        ifscLast4: request.changes?.ifscLast4,
+        upiId: request.changes?.upiId,
+      },
+      proofName: request.proof?.originalName,
+    })));
+  ok(res, items);
+});
+
+export const bankChangeProof = asyncHandler(async (req, res) => {
+  const vendor = await Vendor.findById(req.valid.params.id);
+  const request = vendor?.bankChangeRequests.id(req.valid.params.requestId);
+  if (!request?.proof) throw ApiError.notFound('Bank change proof not found');
+  await audit(req, { action: 'vendor.bank_change.proof.view', entityType: 'Vendor', entityId: vendor._id, summary: 'Viewed bank change proof', meta: { requestId: request._id } });
+  const access = privateAccess(request.proof);
+  if (access.kind === 'url') return ok(res, { url: access.url, expiresInSeconds: access.expiresInSeconds, mimeType: request.proof.mimeType });
+  res.setHeader('Content-Type', request.proof.mimeType);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Disposition', `inline; filename="${request.proof.originalName || 'bank-proof'}"`);
+  return res.sendFile(access.path);
+});
+
+export const decideBankChange = asyncHandler(async (req, res) => {
+  const vendor = await Vendor.findById(req.valid.params.id);
+  if (!vendor) throw ApiError.notFound('Vendor not found');
+  const request = vendor.bankChangeRequests.id(req.valid.params.requestId);
+  if (!request) throw ApiError.notFound('Bank change request not found');
+  if (request.status !== 'pending') throw ApiError.conflict('This bank change request has already been reviewed', 'INVALID_STATE');
+  const accepted = req.valid.params.decision === 'approve';
+  const reason = req.valid.body?.reason;
+  if (!accepted && !reason) throw ApiError.badRequest('A reason is required when rejecting bank changes', 'REASON_REQUIRED');
+  if (accepted) {
+    const changes = request.changes;
+    vendor.bank = {
+      accountHolderName: changes.accountHolderName,
+      accountNumberEnc: changes.accountNumberEnc,
+      accountLast4: changes.accountLast4,
+      ifscEnc: changes.ifscEnc,
+      bankName: changes.bankName,
+      branch: changes.branch,
+      upiId: changes.upiId,
+    };
+  }
+  request.status = accepted ? 'approved' : 'rejected';
+  request.reviewedAt = new Date();
+  request.reviewedBy = req.user._id;
+  request.rejectionReason = accepted ? undefined : reason;
+  await vendor.save();
+  if (!accepted && request.proof?.publicId) {
+    await deleteFile({ storage: request.proof.storage, publicId: request.proof.publicId, resourceType: request.proof.mimeType === 'application/pdf' ? 'raw' : 'image' });
+  }
+  await audit(req, {
+    action: `vendor.bank_change.${request.status}`,
+    entityType: 'Vendor',
+    entityId: vendor._id,
+    after: { requestId: request._id, status: request.status },
+    summary: request.rejectionReason,
+  });
+  await notify(vendor.userId, {
+    type: `vendor_bank_change_${request.status}`,
+    title: `Bank account change ${request.status}`,
+    message: accepted ? 'Your new bank account was verified and is now active.' : `Your bank account change was rejected: ${reason}`,
+    data: { vendorId: vendor._id, requestId: request._id },
+  });
+  ok(res, { vendorId: vendor._id, requestId: request._id, status: request.status });
 });

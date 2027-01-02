@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { vendorService } from "../../services/vendorService.js";
 import { publicApi } from "../../services/publicService.js";
@@ -19,11 +19,8 @@ export function PropertyFormPage() {
   const [busy, setBusy] = useState(false);
   const [pageError, setPageError] = useState('');
   const [approvalStatus, setApprovalStatus] = useState('');
-  const [latestPolicyStatus, setLatestPolicyStatus] = useState('');
-  const [approvedPolicy, setApprovedPolicy] = useState('');
   const [loading, setLoading] = useState(Boolean(hotelId));
   const edit = Boolean(hotelId);
-  const policyCorrection = edit && approvalStatus === 'pending' && latestPolicyStatus === 'rejected';
   const set = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
@@ -46,10 +43,7 @@ export function PropertyFormPage() {
           const hotel = hotelFrom(result);
           const address = hotel.address || {};
           const contact = hotel.contact || {};
-          const latestPolicy = hotel.privacyPolicyVersions?.[hotel.privacyPolicyVersions.length - 1];
           setApprovalStatus(hotel.approvalStatus || '');
-          setLatestPolicyStatus(latestPolicy?.status || '');
-          setApprovedPolicy(hotel.privacyPolicy?.content || '');
           setForm({
             hotelName: hotel.hotelName || '',
             category: hotel.category?.id || hotel.category?._id || hotel.category || '',
@@ -70,18 +64,14 @@ export function PropertyFormPage() {
             contactPhone: contact.phone || '',
             contactEmail: contact.email || '',
             cancellationType: hotel.cancellationPolicy?.type || 'free',
-            privacyPolicyDraft: hotel.privacyPolicyDraft || latestPolicy?.content || hotel.privacyPolicy?.content || '',
             amenities: Array.isArray(hotel.amenities)
               ? hotel.amenities.map((a) => String(a._id || a.id || a))
               : [],
             coupleFriendly: Boolean(hotel.coupleFriendly),
             instantBooking: hotel.instantBooking !== false,
-            facilitiesText: (hotel.facilities || []).join('\n'),
             idRequired: hotel.policies?.idRequired !== false,
             petsAllowed: Boolean(hotel.policies?.petsAllowed),
             smokingAllowed: Boolean(hotel.policies?.smokingAllowed),
-            childPolicy: hotel.policies?.childPolicy || '',
-            extraBedPolicy: hotel.policies?.extraBedPolicy || '',
             otherRulesText: (hotel.policies?.other || []).join('\n'),
           });
         })
@@ -110,18 +100,6 @@ export function PropertyFormPage() {
     event.preventDefault();
     setBusy(true);
     setPageError('');
-    if (edit && approvalStatus === 'pending' && latestPolicyStatus === 'rejected') {
-      try {
-        await vendorService.resubmitHotelPrivacyPolicy(hotelId, form.privacyPolicyDraft.trim());
-        toast.success('Privacy Policy resubmitted for review.');
-        navigate(`/vendor/properties/${hotelId}`);
-      } catch (error) {
-        setPageError(extractError(error));
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
     const highlights = form.highlightsText
       .split(/\r?\n/)
       .map((s) => s.trim())
@@ -129,13 +107,10 @@ export function PropertyFormPage() {
       .slice(0, 10);
     const lines = (text, max) => text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, max);
     const payload = {
-      facilities: lines(form.facilitiesText, 40),
       policies: {
         idRequired: form.idRequired,
         petsAllowed: form.petsAllowed,
         smokingAllowed: form.smokingAllowed,
-        childPolicy: form.childPolicy.trim(),
-        extraBedPolicy: form.extraBedPolicy.trim(),
         other: lines(form.otherRulesText, 15),
       },
       hotelName: form.hotelName.trim(),
@@ -154,7 +129,6 @@ export function PropertyFormPage() {
       latitude: form.latitude !== '' ? Number(form.latitude) : undefined,
       longitude: form.longitude !== '' ? Number(form.longitude) : undefined,
       starRating: Number(form.starRating),
-      privacyPolicyDraft: form.privacyPolicyDraft.trim(),
       amenities: form.amenities,
       checkInTime: form.checkInTime,
       checkOutTime: form.checkOutTime,
@@ -168,12 +142,7 @@ export function PropertyFormPage() {
     };
     try {
       let saved;
-      if (edit && approvalStatus === 'approved') {
-        const changes = { ...payload };
-        delete changes.privacyPolicyDraft;
-        if (form.privacyPolicyDraft.trim() !== approvedPolicy) changes.privacyPolicy = form.privacyPolicyDraft.trim();
-        saved = await vendorService.requestHotelChange(hotelId, changes);
-      } else if (edit) {
+      if (edit) {
         saved = await vendorService.updateHotel(hotelId, payload);
       } else {
         saved = await vendorService.createHotel(payload);
@@ -199,43 +168,23 @@ export function PropertyFormPage() {
       </>
     );
   }
+  if (edit && approvalStatus === 'approved') return <Navigate to={`/vendor/properties/${hotelId}`} replace />;
   const categoryOptions = categories
     .map((item) => ({ value: item.id || item._id, label: item.name || item.title || 'Category' }))
     .filter((item) => item.value);
+  const amenityGroups = amenitiesList
+    .filter((amenity) => ['hotel', 'both', undefined].includes(amenity.group))
+    .reduce((groups, amenity) => {
+      const type = amenity.type?.trim() || 'General';
+      groups[type] = [...(groups[type] || []), amenity];
+      return groups;
+    }, {});
 
-  if (policyCorrection) {
-    return (
-      <>
-        <PageHeader title="Correct Privacy Policy" back={<Link className="vendor-auth-back" to={`/vendor/properties/${hotelId}`}><ArrowLeft size={14} /> Back to property</Link>} />
-        {pageError && <div className="v-alert error" role="alert">{pageError}</div>}
-        <Card title="Resubmit hotel Privacy Policy">
-          <CardBody>
-            <form onSubmit={submit}>
-              <Field
-                label="Hotel Privacy Policy"
-                value={form.privacyPolicyDraft}
-                onChange={set('privacyPolicyDraft')}
-                rows={10}
-                required
-                className="full"
-                hint="The previous version was rejected. Submit the corrected text for a new admin review."
-              />
-              <div className="v-form-actions">
-                <Link className="v-btn secondary" to={`/vendor/properties/${hotelId}`}>Cancel</Link>
-                <button className="v-btn" disabled={busy}>{busy ? 'Submitting…' : 'Resubmit Privacy Policy'}</button>
-              </div>
-            </form>
-          </CardBody>
-        </Card>
-      </>
-    );
-  }
-
-  if (edit && !['draft', 'rejected', 'approved'].includes(approvalStatus) && !policyCorrection) {
+  if (edit && !['draft', 'rejected', 'approved'].includes(approvalStatus)) {
     return (
       <>
         <PageHeader title="Property details" back={<Link className="vendor-auth-back" to={`/vendor/properties/${hotelId}`}><ArrowLeft size={14} /> Back to property</Link>} />
-        <div className="v-alert">This property is under review and cannot be edited until the review is complete.</div>
+        <div className="v-alert">This property is under review and cannot be edited until the review is complete. If a correction is urgent, contact <Link to="/vendor/support">Help &amp; Support</Link>.</div>
       </>
     );
   }
@@ -243,10 +192,8 @@ export function PropertyFormPage() {
   return (
     <>
       <PageHeader
-        title={edit && approvalStatus === 'approved' ? 'Request property changes' : edit ? 'Edit property' : 'Add a property'}
-        description={edit && approvalStatus === 'approved'
-          ? 'Propose important property changes for admin approval. Approved details remain live until the request is reviewed.'
-          : 'Complete all required details including location coordinates so you can submit for approval.'}
+        title={edit ? 'Edit property' : 'Add a property'}
+        description="Complete all required details including location coordinates so you can submit for approval."
         back={
           <Link
             className="vendor-auth-back"
@@ -340,16 +287,6 @@ export function PropertyFormPage() {
                 ]}
               />
               <Field
-                label="Hotel Privacy Policy"
-                value={form.privacyPolicyDraft}
-                onChange={set('privacyPolicyDraft')}
-                rows={8}
-                className="full"
-                required
-                hint="This policy belongs to this property. Initial submissions and later changes require admin approval."
-                placeholder="Describe how this hotel collects, uses, stores, and protects guest information."
-              />
-              <Field
                 label="Description (min 50 chars to submit)"
                 value={form.description}
                 onChange={set('description')}
@@ -372,20 +309,27 @@ export function PropertyFormPage() {
               {amenitiesList.length > 0 && (
                 <div className="v-field full">
                   <span>Amenities</span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
-                    {amenitiesList.map((a) => {
-                      const id = String(a._id || a.id);
-                      return (
-                        <label key={id} className="v-inline" style={{ margin: 0 }}>
-                          <input
-                            type="checkbox"
-                            checked={form.amenities.includes(id)}
-                            onChange={() => toggleAmenity(id)}
-                          />
-                          <span>{a.name}</span>
-                        </label>
-                      );
-                    })}
+                  <div style={{ display: 'grid', gap: 12, marginTop: 6 }}>
+                    {Object.entries(amenityGroups).map(([type, amenities]) => (
+                      <fieldset key={type} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10 }}>
+                        <legend style={{ padding: '0 5px', fontSize: 12, fontWeight: 600 }}>{type}</legend>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                          {amenities.map((amenity) => {
+                            const id = String(amenity._id || amenity.id);
+                            return (
+                              <label key={id} className="v-inline" style={{ margin: 0 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={form.amenities.includes(id)}
+                                  onChange={() => toggleAmenity(id)}
+                                />
+                                <span>{amenity.name}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    ))}
                   </div>
                 </div>
               )}
@@ -405,15 +349,12 @@ export function PropertyFormPage() {
                 />{' '}
                 Enable instant booking
               </label>
-              <Field label="Facilities and services (one per line)" value={form.facilitiesText} onChange={set('facilitiesText')} rows={4} className="full" hint="Up to 40, 100 characters each." />
               {[['idRequired', 'Photo ID required at check-in'], ['petsAllowed', 'Pets allowed'], ['smokingAllowed', 'Smoking allowed']].map(([key, label]) => (
                 <label key={key} className="v-inline">
                   <input type="checkbox" checked={form[key]} onChange={(event) => set(key)(event.target.checked)} />{' '}
                   {label}
                 </label>
               ))}
-              <Field label="Child policy" value={form.childPolicy} onChange={set('childPolicy')} rows={2} maxLength={500} className="full" />
-              <Field label="Extra bed policy" value={form.extraBedPolicy} onChange={set('extraBedPolicy')} rows={2} maxLength={500} className="full" />
               <Field label="Other property rules (one per line)" value={form.otherRulesText} onChange={set('otherRulesText')} rows={3} className="full" hint="Up to 15, 200 characters each." />
             </div>
             <div className="v-form-actions">
@@ -421,7 +362,7 @@ export function PropertyFormPage() {
                 Cancel
               </Link>
               <button className="v-btn" disabled={busy || categories.length === 0}>
-                {busy ? 'Saving…' : edit && approvalStatus === 'approved' ? 'Submit change request' : edit ? 'Save changes' : 'Create property'}
+                {busy ? 'Saving…' : edit ? 'Save changes' : 'Create property'}
               </button>
             </div>
           </form>

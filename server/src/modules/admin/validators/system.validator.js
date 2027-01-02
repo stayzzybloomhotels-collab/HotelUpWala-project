@@ -6,8 +6,11 @@ export const settingsBody = z.object({
   commissionDefaultPercent: z.number().min(0).max(100),
   taxSlabs: z.array(z.object({ upTo: z.number().positive().optional(), ratePercent: z.number().min(0).max(100) })).min(1).max(6),
   taxLabel: z.string().trim().max(20), holdMinutes: z.number().int().min(3).max(120), settlementDelayDays: z.number().int().min(0).max(30), minPayoutAmount: z.number().min(1).max(1_000_000),
+  minRoomPrice: z.number().min(1).max(1_000_000), largePriceChangePercent: z.number().min(1).max(100),
+  maxPercentageDiscount: z.number().min(1).max(50), vendorCancellationFlagThreshold: z.number().int().min(2).max(100),
   maxStayNights: z.number().int().min(1).max(365), maxAdvanceDays: z.number().int().min(1).max(730), maxRoomsPerBooking: z.number().int().min(1).max(50), inventoryHorizonDays: z.number().int().min(30).max(730),
   requireVerifiedContactToBook: z.boolean(), reviewAutoApprove: z.boolean(), reviewWindowDays: z.number().int().min(1).max(365),
+  childPolicyText: z.string().trim().max(2000), extraBedPolicyText: z.string().trim().max(2000),
   contact: z.object({ phone: z.string().max(30), email: c.email, address: z.string().max(300) }).partial(),
 }).partial().strict().refine((s) => Object.keys(s).length > 0, 'Nothing to update').refine((s) => {
   if (!s.taxSlabs) return true;

@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { ProtectedRoute } from '../../app/routes/ProtectedRoute.jsx';
 import NotFoundPage from '../../app/NotFoundPage.jsx';
 import BookingsPage from '../pages/BookingsPage.jsx';
@@ -24,6 +24,28 @@ import StaffManagementPage from '../pages/StaffManagementPage.jsx';
 import VendorAuthPage from '../pages/VendorAuthPage.jsx';
 import WorkspaceModulePage from '../pages/WorkspaceModulePage.jsx';
 import VendorLayout, { VendorOnlyLayout } from '../layouts/VendorLayout.jsx';
+
+function VendorRedirect({ to }) {
+  const location = useLocation();
+  const target = new URL(to, 'https://hotelupwala.local');
+  const propertyId = new URLSearchParams(location.search).get('propertyId');
+  if (propertyId) target.searchParams.set('propertyId', propertyId);
+  return <Navigate to={`${target.pathname}${target.search}`} replace />;
+}
+
+function InventoryRoute() {
+  const [searchParams] = useSearchParams();
+  const mode = searchParams.get('mode');
+  if (mode === 'bulk') return <VendorRedirect to="/vendor/bulk-update" />;
+  if (mode === 'stop-sell') return <VendorRedirect to="/vendor/stop-sell" />;
+  if (['availability', 'rates', 'rate-plans'].includes(mode)) return <VendorRedirect to="/vendor/inventory" />;
+  return <InventoryPage />;
+}
+
+function LegacyQueryRoute({ parameter, value, to, children }) {
+  const [searchParams] = useSearchParams();
+  return searchParams.get(parameter) === value ? <VendorRedirect to={to} /> : children;
+}
 
 const VendorRoutes = [
   { path: '/vendor/login', element: <VendorAuthPage mode="login" /> },
@@ -55,8 +77,10 @@ const VendorRoutes = [
           { path: 'properties/:hotelId/edit', element: <PropertyFormPage /> },
           { path: 'properties/:hotelId/rooms', element: <RoomsPage /> },
           { path: 'properties/:hotelId', element: <PropertyDetailPage /> },
-          { path: 'rooms', element: <InventoryPage /> },
-          { path: 'inventory', element: <InventoryPage /> },
+          { path: 'rooms', element: <VendorRedirect to="/vendor/modules/room-types" /> },
+          { path: 'inventory', element: <InventoryRoute /> },
+          { path: 'bulk-update', element: <InventoryPage mode="bulk" /> },
+          { path: 'stop-sell', element: <InventoryPage mode="stop-sell" /> },
           { path: 'bookings', element: <BookingsPage key="all" /> },
           { path: 'bookings/:bookingId', element: <BookingDetailPage /> },
           { path: 'upcoming-bookings', element: <BookingsPage key="upcoming" preset="upcoming" /> },
@@ -71,11 +95,11 @@ const VendorRoutes = [
           { path: 'commission-details', element: <FinanceLedgerPage key="commission" view="commission" /> },
           { path: 'profile', element: <ProfilePage /> },
           { path: 'staff-management', element: <StaffManagementPage key="staff" /> },
-          { path: 'roles-permissions', element: <StaffManagementPage key="roles" view="roles" /> },
-          { path: 'promotions', element: <PromotionsPage /> },
-          { path: 'reviews', element: <ReviewsPage /> },
+          { path: 'roles-permissions', element: <VendorRedirect to="/vendor/staff-management" /> },
+          { path: 'promotions', element: <LegacyQueryRoute parameter="view" value="coupons-deals" to="/vendor/promotions"><PromotionsPage /></LegacyQueryRoute> },
+          { path: 'reviews', element: <LegacyQueryRoute parameter="view" value="feedback" to="/vendor/reviews"><ReviewsPage /></LegacyQueryRoute> },
           { path: 'notifications', element: <NotificationsPage /> },
-          { path: 'support', element: <SupportPage /> },
+          { path: 'support', element: <LegacyQueryRoute parameter="view" value="tickets" to="/vendor/support"><SupportPage /></LegacyQueryRoute> },
           { path: 'support/:ticketId', element: <SupportPage /> },
           { path: 'help-centre', element: <HelpCentrePage /> },
           { path: '*', element: <NotFoundPage /> },

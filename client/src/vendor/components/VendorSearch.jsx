@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Search } from 'lucide-react';
 
 /** Top-bar search over vendor pages and the vendor's properties. */
-export default function VendorSearch({ pages, properties, propertyId, onPage, onProperty }) {
+export default function VendorSearch({ pages, properties, propertyId, onPage, onProperty, className }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const text = query.trim().toLowerCase();
@@ -28,7 +28,7 @@ export default function VendorSearch({ pages, properties, propertyId, onPage, on
   };
 
   return (
-    <div style={{ position: 'relative', width: '100%' }}>
+    <div className={className} style={{ position: 'relative', width: '100%' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 40, padding: '0 12px', border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff', color: '#728094' }}>
         <Search size={16} />
         <input

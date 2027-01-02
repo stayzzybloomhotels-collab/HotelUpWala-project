@@ -7,6 +7,9 @@ import { updateDates, ensureInventory, getCalendar } from '../services/inventory
 import { getSettings } from '../../../services/settingsService.js';
 import { ownedRoom, ownedHotel } from '../../hotels/controllers/vendorHotel.controller.js';
 import { audit } from '../../audit/services/audit.service.js';
+import { assertMinimumRoomPrice, exceedsPriceChangeLimit } from '../../../utils/rateRules.js';
+import { HOTEL_STATUS, ROLES } from '../../../constants/index.js';
+import { createVendorChangeRequest } from '../../hotels/controllers/vendorHotel.controller.js';
 
 async function expand({ from, to, weekdays }) {
   const s = await getSettings();
@@ -30,11 +33,64 @@ export const calendar = asyncHandler(async (req, res) => {
 
 async function apply(req, res, patch, action) {
   const room = await ownedRoom(req, req.valid.params.id);
+  const hotel = await ownedHotel(req, room.hotelId);
+  const draftEditable = [HOTEL_STATUS.DRAFT, HOTEL_STATUS.REJECTED].includes(hotel.approvalStatus);
+  if (!draftEditable && hotel.approvalStatus !== HOTEL_STATUS.APPROVED) {
+    throw ApiError.conflict('Inventory cannot be changed while the property is under review or suspended', 'PROPERTY_LOCKED');
+  }
   const days = await expand(req.valid.body);
+  const settings = patch.price !== undefined || patch.extraGuestPrice !== undefined ? await getSettings() : null;
+  if (patch.price !== undefined) assertMinimumRoomPrice(patch.price, settings);
   await ensureInventory(room, { from: days[0], to: days.at(-1) });
-  const result = await updateDates(room, days, patch);
+  let currentRows = [];
+  const requestedRatePatch = {};
+  if (settings) {
+    currentRows = await RoomInventory.find({ roomId: room._id, date: { $in: days } })
+      .select('date price extraGuestPrice')
+      .lean();
+    for (const row of currentRows) {
+      if (patch.price !== undefined && exceedsPriceChangeLimit(row.price, patch.price, settings)) requestedRatePatch.price = patch.price;
+      if (patch.extraGuestPrice !== undefined) {
+        if (exceedsPriceChangeLimit(row.extraGuestPrice || 0, patch.extraGuestPrice, settings)) requestedRatePatch.extraGuestPrice = patch.extraGuestPrice;
+      }
+    }
+  }
+  if (hotel.approvalStatus === HOTEL_STATUS.APPROVED && Object.keys(requestedRatePatch).length) {
+    if (req.user.role === ROLES.VENDOR_STAFF) {
+      throw ApiError.forbidden('Only the vendor owner can request admin review for large rate changes', 'STAFF_PROPERTY_CHANGE_DENIED');
+    }
+    if (hotel.changeRequests.some((request) => request.status === 'pending')) {
+      throw ApiError.conflict('There is already a change request awaiting review', 'CHANGE_REQUEST_PENDING');
+    }
+  }
+  const directPatch = { ...patch };
+  if (hotel.approvalStatus === HOTEL_STATUS.APPROVED) {
+    for (const key of Object.keys(requestedRatePatch)) delete directPatch[key];
+  }
+  const result = await updateDates(room, days, directPatch);
+  let changeRequest;
+  if (hotel.approvalStatus === HOTEL_STATUS.APPROVED && Object.keys(requestedRatePatch).length) {
+    const oldValue = currentRows.map((row) => ({
+      date: row.date.toISOString().slice(0, 10),
+      price: row.price,
+      extraGuestPrice: row.extraGuestPrice,
+    }));
+    const newValue = oldValue.map((row) => ({
+      ...row,
+      ...(requestedRatePatch.price !== undefined ? { price: requestedRatePatch.price } : {}),
+      ...(requestedRatePatch.extraGuestPrice !== undefined ? { extraGuestPrice: requestedRatePatch.extraGuestPrice } : {}),
+    }));
+    changeRequest = await createVendorChangeRequest(req, hotel, {
+      entityType: 'inventory',
+      operation: 'rate_update',
+      roomId: room._id,
+      changes: { dates: days.map((date) => date.toISOString().slice(0, 10)), patch: requestedRatePatch },
+      oldValue,
+      newValue,
+    });
+  }
   await audit(req, { action: `inventory.${action}`, entityType: 'Room', entityId: room._id, summary: `${action} ${days.length} dates`, meta: { from: req.valid.body.from, to: req.valid.body.to, patch } });
-  ok(res, { requested: days.length, updated: result.updated, rejected: result.rejected });
+  ok(res, { requested: days.length, updated: result.updated, rejected: result.rejected, ...(changeRequest ? { status: 'pending', changeRequest } : {}) });
 }
 
 export const bulkUpdate = asyncHandler(async (req, res) => {

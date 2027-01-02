@@ -12,6 +12,8 @@ export const engagementService = {
 
   createTicket: (audience, payload) =>
     apiFor(audience).post('/support/tickets', payload).then((r) => r.data.data),
+  createNoShowDispute: (payload) =>
+    apiFor('customer').post('/support/tickets/no-show-dispute', payload).then((r) => r.data.data),
   myTickets: (audience, params) =>
     apiFor(audience).get('/support/tickets', { params }).then((r) => r.data),
   getTicket: (audience, id) =>

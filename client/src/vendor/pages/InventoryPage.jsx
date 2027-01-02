@@ -28,7 +28,7 @@ function stateOf(entry, total) {
   return free <= Math.max(2, Math.floor(total * 0.2)) && free < total ? 'limited' : 'open';
 }
 
-export default function InventoryPage() {
+export default function InventoryPage({ mode = 'calendar' }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const today = istToday();
   const [start, setStart] = useState(today);
@@ -40,6 +40,7 @@ export default function InventoryPage() {
   const hotels = useRemote(() => vendorService.listHotels({ page: 1, limit: 50 }), []);
   const properties = rowsFrom(hotels.data);
   const hotelId = searchParams.get('propertyId') || recordId(properties[0]);
+  const stopSellOnly = mode === 'stop-sell';
 
   // Rooms and calendars load together, tagged with the property they belong to.
   const calendar = useRemote(async () => {
@@ -59,8 +60,8 @@ export default function InventoryPage() {
 
   useEffect(() => { setCategory(''); setPanel(null); }, [hotelId]);
   useEffect(() => {
-    if (searchParams.get('mode') === 'bulk') setPanel({ bulk: true, date: istToday() });
-  }, [searchParams]);
+    if (mode === 'bulk' || searchParams.get('mode') === 'bulk') setPanel({ bulk: true, date: istToday() });
+  }, [mode, searchParams]);
 
   const selectProperty = (id) => {
     const next = new URLSearchParams(searchParams);
@@ -139,11 +140,11 @@ export default function InventoryPage() {
   return (
     <div className="vendor-inventory-page">
       <PageHeader
-        title="Inventory & rates"
+        title={stopSellOnly ? 'Stop sell' : mode === 'bulk' ? 'Bulk update' : 'Calendar & rates'}
         actions={(
           <>
             <button type="button" className="v-btn secondary" onClick={calendar.reload} disabled={calendar.loading}><RefreshCw size={14} /> Refresh</button>
-            <button type="button" className="v-btn" disabled={!rooms.length} onClick={() => setPanel({ bulk: true, date: today })}>Bulk update</button>
+            {!stopSellOnly && mode !== 'bulk' && <button type="button" className="v-btn" disabled={!rooms.length} onClick={() => setPanel({ bulk: true, date: today })}>Bulk update</button>}
           </>
         )}
       />
@@ -195,7 +196,7 @@ export default function InventoryPage() {
               return (
                 <tbody key={id}>
                   <tr className="inv-room"><th>{room.roomName || 'Room type'}</th><td colSpan={SPAN}>{room.totalRooms ?? '—'} rooms</td></tr>
-                  <tr>
+                  {!stopSellOnly && <tr>
                     <th>Availability</th>
                     {days.map((d) => {
                       const e = entries.get(d);
@@ -207,11 +208,11 @@ export default function InventoryPage() {
                         </td>
                       );
                     })}
-                  </tr>
-                  <tr>
+                  </tr>}
+                  {!stopSellOnly && <tr>
                     <th>Rate</th>
                     {days.map((d) => <td key={d}>{cell(d, entries.get(d) ? money(entries.get(d).price) : '—', 'rate')}</td>)}
-                  </tr>
+                  </tr>}
                   <tr>
                     <th>Stop sell</th>
                     {days.map((d) => {

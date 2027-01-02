@@ -130,6 +130,14 @@ export function BookingDetailsPage() {
             <Link className="huw-btn line" to="/support">
               Contact support
             </Link>
+            {booking?.noShow && (
+              <Link
+                className="huw-btn line"
+                to={`/support?noShowDispute=1&bookingId=${encodeURIComponent(id)}`}
+              >
+                Dispute no-show
+              </Link>
+            )}
             {booking?.invoiceNumber && (
               <button
                 className="huw-btn"

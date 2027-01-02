@@ -69,6 +69,12 @@ export const adminService = {
     adminApi
       .post(`/admin/vendors/${vendorId}/profile-change-requests/${requestId}/${decision}`, reason ? { reason } : {})
       .then((r) => r.data.data),
+  listVendorBankChangeRequests: () =>
+    adminApi.get('/admin/vendors/bank-change-requests').then((r) => r.data.data),
+  getVendorBankChangeProof: (vendorId, requestId) =>
+    adminApi.get(`/admin/vendors/${vendorId}/bank-change-requests/${requestId}/proof`, { responseType: 'blob' }),
+  decideVendorBankChange: (vendorId, requestId, decision, reason) =>
+    adminApi.post(`/admin/vendors/${vendorId}/bank-change-requests/${requestId}/${decision}`, reason ? { reason } : {}).then((r) => r.data.data),
 
   // Hotels
   listHotels: (params, config = {}) =>
@@ -77,12 +83,21 @@ export const adminService = {
     adminApi.get(`/admin/hotels/${id}`).then((r) => r.data.data),
   updateHotel: (id, payload) =>
     adminApi.patch(`/admin/hotels/${id}`, payload).then((r) => r.data.data),
+  uploadHotelImages: (id, files) => {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('images', file));
+    return adminApi.post(`/admin/hotels/${id}/images`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data.data);
+  },
+  deleteHotelImage: (id, imageId) =>
+    adminApi.delete(`/admin/hotels/${id}/images/${imageId}`).then((r) => r.data.data),
+  arrangeHotelImages: (id, payload) =>
+    adminApi.patch(`/admin/hotels/${id}/images`, payload).then((r) => r.data.data),
   listHotelChangeRequests: () =>
     adminApi.get('/admin/hotels/change-requests').then((r) => r.data.data),
   decideHotelChangeRequest: (hotelId, requestId, decision, reason) =>
     adminApi.post(`/admin/hotels/${hotelId}/change-requests/${requestId}/${decision}`, reason ? { reason } : {}).then((r) => r.data.data),
-  decideHotelPrivacyPolicy: (hotelId, version, decision, reason) =>
-    adminApi.post(`/admin/hotels/${hotelId}/privacy-policy/${version}/${decision}`, reason ? { reason } : {}).then((r) => r.data.data),
   approveHotel: (id) =>
     adminApi.post(`/admin/hotels/${id}/approve`).then((r) => r.data.data),
   rejectHotel: (id, reason) =>

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../../../middlewares/validate.js';
-import { vendorGuard, approvedVendorGuard, requireVendorPermission } from '../../../middlewares/auth.js';
+import { vendorGuard, approvedVendorGuard, requireVendorOwner, requireVendorPermission } from '../../../middlewares/auth.js';
 import * as b from '../../bookings/controllers/vendorBooking.controller.js';
 import * as f from '../../payouts/controllers/vendorFinance.controller.js';
 import * as v from '../../bookings/validators/booking.validator.js';
@@ -32,8 +32,8 @@ r.get('/finance/summary', ...vendorGuard, requireVendorPermission('finance.view'
 r.get('/finance/transactions', ...vendorGuard, requireVendorPermission('finance.view'), validate({ query: v.ledgerQuery.extend({ hotelId: objectId.optional() }) }), f.transactions);
 r.get('/finance/statement', ...vendorGuard, requireVendorPermission('finance.view'), validate({ query: v.rangeQuery.extend({ hotelId: objectId.optional() }) }), f.statement);
 r.get('/finance/payouts', ...vendorGuard, requireVendorPermission('finance.view'), validate({ query: pageQuery }), f.listPayouts);
-r.post('/finance/payouts', ...approvedVendorGuard, requireVendorPermission('finance.view'), validate({ body: v.payoutRequestBody }), f.requestPayout);
-r.post('/finance/payouts/:id/cancel', ...approvedVendorGuard, requireVendorPermission('finance.view'), validate({ params: idParam }), f.cancelPayout);
+r.post('/finance/payouts', ...approvedVendorGuard, requireVendorOwner, requireVendorPermission('finance.view'), validate({ body: v.payoutRequestBody }), f.requestPayout);
+r.post('/finance/payouts/:id/cancel', ...approvedVendorGuard, requireVendorOwner, requireVendorPermission('finance.view'), validate({ params: idParam }), f.cancelPayout);
 
 r.get('/ota/connections', ...vendorGuard, requireVendorPermission('properties.view'), validate({ query: pageQuery }), ota.listConnections);
 r.post('/ota/connections', ...approvedVendorGuard, requireVendorPermission('properties.manage'), validate({ body: otaV.connectionRequest }), ota.requestConnection);

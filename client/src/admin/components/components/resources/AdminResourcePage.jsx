@@ -141,7 +141,7 @@ export default function AdminResourcePage({
 
   function menuItems(row) {
     const items = [{ label: 'View details', onSelect: () => setDetailRow(row) }];
-    if (edit) items.push({ label: 'Edit', onSelect: () => openEdit(row) });
+    if (edit) items.push({ label: edit.label || 'Edit', onSelect: () => edit.onEdit ? edit.onEdit(row) : openEdit(row) });
     actions.forEach((action, index) => items.push({
       label: action.label,
       tone: action.tone,

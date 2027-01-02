@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { vendorService } from '../../services/vendorService.js';
 import { extractError } from '../../utils/format.js';
@@ -154,6 +154,11 @@ export default function StaffManagementPage({ view = '' }) {
         <Card title={editing ? 'Edit staff access' : 'Create staff account'} style={{ marginBottom: 16 }}>
           <CardBody>
             <form onSubmit={submit}>
+              {editing && (
+                <div className="v-alert">
+                  Staff name and email are locked after account creation. To request a correction, contact <Link to="/vendor/support">Help &amp; Support</Link>.
+                </div>
+              )}
               <div className="v-form-grid">
                 <Field label="Staff name" value={form.name} onChange={set('name')} required disabled={Boolean(editing)} />
                 <Field label="Email" type="email" value={form.email} onChange={set('email')} required disabled={Boolean(editing)} />

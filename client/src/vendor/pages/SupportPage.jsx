@@ -41,6 +41,9 @@ function TicketList() {
 
   const columns = [
     { key: 'subject', label: 'Request', render: (ticket) => <Link className="v-link" to={`/vendor/support/${recordId(ticket)}`}>{ticket.subject || 'Support request'}<span className="v-table-sub">{ticket.ticketNumber || recordId(ticket)}</span></Link> },
+    { key: 'hotelId', label: 'Property', render: (ticket) => ticket.hotelId?._id
+      ? <Link className="v-link" to={`/vendor/properties/${recordId(ticket.hotelId)}`}>{ticket.hotelId.hotelName || 'View property'}</Link>
+      : '—' },
     { key: 'category', label: 'Category', render: (ticket) => String(ticket.category || 'other').replace(/_/g, ' ') },
     { key: 'status', label: 'Status', render: (ticket) => <Status value={ticket.status} /> },
     { key: 'createdAt', label: 'Created', render: (ticket) => displayDate(ticket.createdAt) },
@@ -96,7 +99,7 @@ function TicketDetail({ ticketId }) {
   return <>
     <PageHeader title={ticket.subject || 'Support request'} description={`${ticket.ticketNumber || ''}${ticket.category ? ` · ${ticket.category}` : ''}`}
       back={<Link className="vendor-auth-back" to="/vendor/support"><ArrowLeft size={14} /> All requests</Link>}
-      actions={<><Status value={ticket.status} />{!closed && <button className="v-btn secondary" disabled={busy} onClick={close}>Close request</button>}</>} />
+      actions={<>{ticket.hotelId?._id && <Link className="v-btn secondary" to={`/vendor/properties/${recordId(ticket.hotelId)}`}>View {ticket.hotelId.hotelName || 'property'}</Link>}<Status value={ticket.status} />{!closed && <button className="v-btn secondary" disabled={busy} onClick={close}>Close request</button>}</>} />
     <Card title="Conversation">
       {messages.length ? <div style={{ display: 'grid', gap: 12, padding: 18 }}>
         {messages.map((message, index) => <article key={recordId(message) || index} style={{ maxWidth: '85%', padding: 13, borderRadius: 9, background: message.senderRole === 'vendor' ? '#fff5ee' : '#f3f6f9' }}>

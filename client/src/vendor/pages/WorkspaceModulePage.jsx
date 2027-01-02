@@ -1,19 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import {
   Building2, CalendarDays, CircleDollarSign, CircleHelp, KeyRound,
-  PackageOpen, ShieldCheck, TrendingUp, UsersRound,
+  ImagePlus, PackageOpen, Plus, ShieldCheck, Trash2, TrendingUp, UsersRound, X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { vendorService } from '../../services/vendorService.js';
+import { publicApi } from '../../services/publicService.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { extractError } from '../../utils/format.js';
 import {
-  Card, CardBody, Empty, ErrorBox, Loading, PageHeader, Status, Table,
+  formatPropertyChangeDate, orderPropertyRequests, propertyChangeDiff, summarizePropertyChange,
+} from '../../utils/propertyChangeDiff.js';
+import {
+  Card, CardBody, Empty, ErrorBox, Field, Loading, PageHeader, Status, Table,
   displayDate, money, oneFrom, recordId, rowsFrom, useRemote,
 } from '../components/shared.jsx';
 import { hotelFrom } from '../utils/hotelResponse.js';
 
 const today = new Date().toISOString().slice(0, 10);
+const sameList = (left, right) => left.length === right.length && left.every((value, index) => value === right[index]);
 
 const moduleInfo = {
   'business-overview': { title: 'Business overview', description: 'Live property, booking and earnings summary.', icon: Building2, source: 'dashboard' },
@@ -21,7 +27,7 @@ const moduleInfo = {
   'room-types': { title: 'Room Types & Rooms', description: 'Real room configurations from your properties.', icon: PackageOpen, source: 'room-types' },
   'room-management': { title: 'Room management', description: 'Room types and inventory for your properties.', icon: PackageOpen, source: 'room-types' },
   gallery: { title: 'Photos & Gallery', description: 'Property photos and primary-image status.', icon: Building2, source: 'gallery' },
-  amenities: { title: 'Facilities & Amenities', description: 'Amenities and facilities configured for each property.', icon: Building2, source: 'amenities' },
+  amenities: { title: 'Facilities & Rules', description: 'Manage property amenities and guest rules.', icon: Building2, source: 'amenities' },
   policies: { title: 'Policies & Documents', description: 'Property policies and KYC document status.', icon: ShieldCheck, source: 'policies' },
   documents: { title: 'Property documents', description: 'Verification documents stored on the vendor profile.', icon: ShieldCheck, source: 'profile' },
   'upcoming-bookings': { title: 'Upcoming Bookings', description: 'Confirmed reservations with future check-ins.', icon: CalendarDays, source: 'bookings', bookingParams: { from: today, status: 'confirmed' } },
@@ -78,19 +84,19 @@ const dedicatedPages = {
   'commission-details': '/vendor/commission-details',
   'help-centre': '/vendor/help-centre',
   'staff-management': '/vendor/staff-management',
-  'roles-permissions': '/vendor/roles-permissions',
+  'roles-permissions': '/vendor/staff-management',
   promotions: '/vendor/promotions',
-  'coupons-deals': '/vendor/promotions?view=coupons-deals',
-  'guest-feedback': '/vendor/reviews?view=feedback',
+  'coupons-deals': '/vendor/promotions',
+  'guest-feedback': '/vendor/reviews',
   'revenue-reports': '/vendor/analytics?report=revenue',
   'occupancy-reports': '/vendor/analytics?report=occupancy',
   'booking-reports': '/vendor/analytics?report=bookings',
   'property-performance': '/vendor/analytics?report=property',
-  'availability-management': '/vendor/inventory?mode=availability',
-  'rates-pricing': '/vendor/inventory?mode=rates',
-  'rate-plans': '/vendor/inventory?mode=rate-plans',
-  'bulk-update': '/vendor/inventory?mode=bulk',
-  'stop-sell': '/vendor/inventory?mode=stop-sell',
+  'availability-management': '/vendor/inventory',
+  'rates-pricing': '/vendor/inventory',
+  'rate-plans': '/vendor/inventory',
+  'bulk-update': '/vendor/bulk-update',
+  'stop-sell': '/vendor/stop-sell',
 };
 
 async function propertyDetails(propertyId) {
@@ -102,9 +108,26 @@ async function propertyDetails(propertyId) {
   }));
 }
 
+async function propertyWorkspace(propertyId, withAmenityCatalog) {
+  const [propertyResult, amenityResult] = await Promise.all([
+    vendorService.listHotels({ page: 1, limit: 50 }),
+    withAmenityCatalog ? publicApi.amenities() : Promise.resolve([]),
+  ]);
+  const hotels = rowsFrom(propertyResult);
+  const selected = propertyId
+    ? hotels.find((hotel) => recordId(hotel) === propertyId)
+    : hotels.length === 1 ? hotels[0] : null;
+  const detail = selected ? await vendorService.getHotel(recordId(selected)) : null;
+  return {
+    hotels,
+    selected: detail ? { hotel: hotelFrom(detail), rooms: detail.rooms || [] } : null,
+    amenities: rowsFrom(amenityResult),
+  };
+}
+
 export default function WorkspaceModulePage() {
   const { moduleKey } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const propertyId = searchParams.get('propertyId') || '';
   const info = moduleInfo[moduleKey] || {
     title: 'Partner workspace',
@@ -118,7 +141,8 @@ export default function WorkspaceModulePage() {
     if (redirectTo) return null;
     const scope = propertyId ? { hotelId: propertyId } : {};
     if (info.source === 'hotels') return vendorService.listHotels({ page: 1, limit: 50, ...scope });
-    if (info.source === 'room-types' || info.source === 'gallery' || info.source === 'amenities') return propertyDetails(propertyId);
+    if (info.source === 'gallery' || info.source === 'amenities') return propertyWorkspace(propertyId, info.source === 'amenities');
+    if (info.source === 'room-types') return propertyDetails(propertyId);
     if (info.source === 'policies') {
       const [properties, profile, kyc] = await Promise.all([
         propertyDetails(propertyId),
@@ -142,6 +166,21 @@ export default function WorkspaceModulePage() {
     }
     return null;
   }, [moduleKey, propertyId]);
+
+  useEffect(() => {
+    if (!propertyId && ['gallery', 'amenities'].includes(moduleKey) && state.data?.hotels?.length === 1) {
+      const next = new URLSearchParams(searchParams);
+      next.set('propertyId', recordId(state.data.hotels[0]));
+      setSearchParams(next, { replace: true });
+    }
+  }, [moduleKey, propertyId, searchParams, setSearchParams, state.data]);
+
+  const changeProperty = (id) => {
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set('propertyId', id);
+    else next.delete('propertyId');
+    setSearchParams(next);
+  };
 
   if (redirectTo) {
     const target = new URL(redirectTo, 'https://hotelupwala.local');
@@ -176,8 +215,8 @@ export default function WorkspaceModulePage() {
   else if (info.source === 'inventory') content = <InventoryContent info={info} properties={rowsFrom(state.data)} />;
   else if (info.source === 'hotels') content = <PropertyTable hotels={rowsFrom(state.data)} />;
   else if (info.source === 'room-types') content = <RoomTypesTable details={state.data || []} />;
-  else if (info.source === 'gallery') content = <GalleryTable details={state.data || []} />;
-  else if (info.source === 'amenities') content = <AmenitiesTable details={state.data || []} />;
+  else if (info.source === 'gallery') content = <GalleryEditor data={state.data || {}} propertyId={propertyId} onPropertyChange={changeProperty} reload={state.reload} />;
+  else if (info.source === 'amenities') content = <FacilitiesRulesEditor data={state.data || {}} propertyId={propertyId} onPropertyChange={changeProperty} reload={state.reload} />;
   else if (info.source === 'policies') content = <PoliciesContent data={state.data || {}} />;
   else if (info.source === 'bookings') content = <BookingTable rows={rowsFrom(state.data)} />;
   else if (info.source === 'dashboard') content = <DashboardSummary data={state.data || {}} />;
@@ -249,22 +288,362 @@ function RoomTypesTable({ details }) {
   ]} rows={rows} empty={{ icon: PackageOpen, title: 'No room types', description: 'Add room types from the property room workspace.' }} /></Card>;
 }
 
-function GalleryTable({ details }) {
-  return <Card title="Property gallery"><Table columns={[
-    { key: 'hotelName', label: 'Property', render: (row) => <b className="v-table-primary">{row.hotel.hotelName}</b> },
-    { key: 'photos', label: 'Photos', render: (row) => row.hotel.images?.length || 0 },
-    { key: 'primary', label: 'Primary photo', render: (row) => row.hotel.images?.find((image) => image.isPrimary)?.alt || 'Not set' },
-    { key: 'action', label: '', render: (row) => <Link className="v-btn secondary small" to={`/vendor/properties/${recordId(row.hotel)}`}>Manage gallery</Link> },
-  ]} rows={details} empty={{ icon: Building2, title: 'No properties', description: 'Add a property to manage its gallery.' }} /></Card>;
+function PropertyPicker({ hotels, propertyId, onChange }) {
+  if (!hotels.length) return <Card><CardBody><Empty icon={Building2} title="No properties yet" description="Create a property before managing its photos, amenities or rules." /></CardBody></Card>;
+  return <Card title="Select property"><CardBody>
+    <Field
+      label="Property"
+      value={propertyId}
+      onChange={onChange}
+      options={hotels.map((hotel) => ({ value: recordId(hotel), label: `${hotel.hotelName || 'Property'} · ${hotel.approvalStatus || 'draft'}` }))}
+    />
+  </CardBody></Card>;
 }
 
-function AmenitiesTable({ details }) {
-  return <Card title="Facilities & amenities"><Table columns={[
-    { key: 'hotelName', label: 'Property', render: (row) => <b className="v-table-primary">{row.hotel.hotelName}</b> },
-    { key: 'amenities', label: 'Amenities', render: (row) => (row.hotel.amenities || []).map((item) => item.name || item).join(', ') || 'None configured' },
-    { key: 'facilities', label: 'Facilities', render: (row) => (row.hotel.facilities || []).join(', ') || 'None configured' },
-    { key: 'action', label: '', render: (row) => <Link className="v-btn secondary small" to={`/vendor/properties/${recordId(row.hotel)}/edit`}>Edit details</Link> },
-  ]} rows={details} empty={{ icon: Building2, title: 'No properties', description: 'Add a property to configure facilities.' }} /></Card>;
+function PropertyChangeDiffView({ diff }) {
+  return <div className="mt-3 grid gap-2">
+    {diff.photos.map(({ action, image }, index) => <div key={`${action}-${image.publicId || image.url}-${index}`} className="flex items-center gap-3">
+      <img className="h-14 w-20 rounded border border-slate-200 object-cover" src={image.url} alt={`${action} property photo`} />
+      <Status value={action} />
+    </div>)}
+    {diff.amenities.map((item, index) => <div key={`${item.action}-${item.name}-${index}`} className="flex items-center gap-2 text-sm">
+      <Status value={item.action} /><span>{item.name}</span>
+    </div>)}
+    {diff.policies.map(({ label, before, after }) => <div key={label} className="flex flex-wrap items-center gap-2 text-sm">
+      <Status value="Changed" /><b>{label}:</b><span>{before ? 'Yes' : 'No'} → {after ? 'Yes' : 'No'}</span>
+    </div>)}
+    {diff.rules.changed.map(({ before, after }, index) => <div key={`changed-${index}`} className="text-sm">
+      <Status value="Changed" /><span className="ml-2">{before} → {after}</span>
+    </div>)}
+    {diff.rules.added.map((rule, index) => <div key={`added-${index}`} className="flex items-start gap-2 text-sm">
+      <Status value="Added" /><span>{rule}</span>
+    </div>)}
+    {diff.rules.removed.map((rule, index) => <div key={`removed-${index}`} className="flex items-start gap-2 text-sm">
+      <Status value="Removed" /><span>{rule}</span>
+    </div>)}
+  </div>;
+}
+
+function PropertyChangeRequests({ hotel, catalog = [], reload, canWithdraw, scope }) {
+  const [busyRequest, setBusyRequest] = useState('');
+  const operations = scope === 'photos' ? ['add_photos', 'remove_photo'] : ['amenities_rules_update'];
+  const requests = orderPropertyRequests((hotel.changeRequests || []).filter((request) => (
+    request.entityType === 'property' && operations.includes(request.operation)
+  )));
+  const allAmenities = [...catalog, ...(hotel.amenities || [])];
+  const amenityNames = new Map(allAmenities
+    .filter((amenity) => amenity?.name)
+    .map((amenity) => [recordId(amenity), amenity.name]));
+  if (!requests.length) return null;
+
+  const withdraw = async (requestId) => {
+    setBusyRequest(requestId);
+    try {
+      await vendorService.withdrawHotelChange(recordId(hotel), requestId);
+      toast.success('Change request withdrawn.');
+      reload();
+    } catch (error) {
+      toast.error(extractError(error));
+    } finally {
+      setBusyRequest('');
+    }
+  };
+
+  return <Card title={scope === 'photos' ? 'Photo change history' : 'Facilities & Rules change history'}>
+    <CardBody>
+      <div className="grid gap-3">
+        {requests.map((request) => {
+          const diff = propertyChangeDiff(request, amenityNames);
+          const summary = summarizePropertyChange(request, diff);
+          const content = <>
+            {diff.hasPreviousValues && <PropertyChangeDiffView diff={diff} />}
+            {request.rejectionReason && <p className="v-alert error mt-2" role="status">Rejection reason: {request.rejectionReason}</p>}
+          </>;
+          const meta = <>
+              <Status value={request.status} />
+              <time className="text-xs text-slate-500">{formatPropertyChangeDate(request.submittedAt)}</time>
+              {summary && <span className="text-sm text-slate-700">{summary}</span>}
+          </>;
+          return request.status === 'pending'
+            ? <article key={recordId(request)} className="rounded-lg border border-amber-200 bg-amber-50/40 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{meta}</div>
+                {canWithdraw && <button type="button" className="v-btn secondary small" disabled={busyRequest === recordId(request)} onClick={() => withdraw(recordId(request))}>{busyRequest === recordId(request) ? 'Withdrawing…' : 'Withdraw'}</button>}
+              </div>
+              {content}
+            </article>
+            : <details key={recordId(request)} className="rounded-lg border border-slate-200 p-3">
+              <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">{meta}</summary>
+              {content}
+            </details>;
+        })}
+      </div>
+    </CardBody>
+  </Card>;
+}
+
+const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const maxImageBytes = 5 * 1024 * 1024;
+function GalleryEditor({ data, propertyId, onPropertyChange, reload }) {
+  const auth = useAuth('vendor');
+  const fileInput = useRef(null);
+  const selectedFilesRef = useRef([]);
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const hotels = data.hotels || [];
+  const hotel = data.selected?.hotel;
+  const images = hotel?.images || [];
+  const approved = hotel?.approvalStatus === 'approved';
+  const editable = ['draft', 'rejected'].includes(hotel?.approvalStatus);
+  const isStaff = auth.user?.role === 'vendor_staff';
+  const canManage = !isStaff || auth.user?.vendorPermissions?.includes('properties.manage');
+  const canRequestApproval = approved && !isStaff;
+  const requests = (hotel?.changeRequests || []).filter((request) => request.status === 'pending');
+  const pendingRequest = requests[0];
+  const canMutate = canManage && !pendingRequest && (editable || canRequestApproval);
+
+  selectedFilesRef.current = selectedFiles;
+  useEffect(() => () => selectedFilesRef.current.forEach(({ preview }) => URL.revokeObjectURL(preview)), []);
+  const clearSelectedFiles = () => {
+    selectedFiles.forEach(({ preview }) => URL.revokeObjectURL(preview));
+    setSelectedFiles([]);
+  };
+  const removeSelectedFile = (preview) => {
+    const removed = selectedFiles.find((entry) => entry.preview === preview);
+    if (removed) URL.revokeObjectURL(removed.preview);
+    setSelectedFiles((current) => current.filter((entry) => entry.preview !== preview));
+  };
+
+  const selectFiles = (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    const valid = [];
+    for (const file of files) {
+      if (!imageTypes.has(file.type)) {
+        toast.error(`${file.name}: use a JPG, PNG or WebP image.`);
+      } else if (file.size > maxImageBytes) {
+        toast.error(`${file.name}: image must be 5 MB or smaller.`);
+      } else if (selectedFiles.length + valid.length >= 10) {
+        toast.error('Upload up to 10 photos at a time.');
+        break;
+      } else if (images.length + selectedFiles.length + valid.length >= 30) {
+        toast.error('A property can have at most 30 photos.');
+        break;
+      } else {
+        valid.push({ file, preview: URL.createObjectURL(file) });
+      }
+    }
+    setSelectedFiles((current) => [...current, ...valid]);
+  };
+
+  const upload = async () => {
+    if (!selectedFiles.length || !hotel) return;
+    setBusy(true);
+    setProgress(0);
+    try {
+      const uploadFiles = selectedFiles.map(({ file }) => file);
+      const onUploadProgress = (event) => {
+        if (event.total) setProgress(Math.round((event.loaded * 100) / event.total));
+      };
+      if (approved) {
+        await vendorService.requestHotelImageChange(recordId(hotel), uploadFiles, onUploadProgress);
+        toast.success('Photo additions submitted for admin approval.');
+      } else {
+        await vendorService.uploadHotelImages(recordId(hotel), uploadFiles, onUploadProgress);
+        toast.success('Photos uploaded.');
+      }
+      clearSelectedFiles();
+      reload();
+    } catch (error) {
+      toast.error(extractError(error));
+    } finally {
+      setBusy(false);
+      setProgress(0);
+    }
+  };
+
+  const removePhoto = async (image) => {
+    if (!window.confirm(approved
+      ? 'Submit this photo removal to admin for approval? The live listing will remain unchanged until approved.'
+      : 'Remove this photo?')) return;
+    setBusy(true);
+    try {
+      await vendorService.deleteHotelImage(recordId(hotel), recordId(image));
+      toast.success(approved ? 'Photo removal submitted for approval.' : 'Photo removed.');
+      reload();
+    } catch (error) {
+      toast.error(extractError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <>
+    <PropertyPicker hotels={hotels} propertyId={propertyId} onChange={onPropertyChange} />
+    {hotels.length > 0 && !hotel && <Card><CardBody><Empty icon={Building2} title="Choose a property" description="Select which property's photos you want to manage." /></CardBody></Card>}
+    {hotel && <>
+      {hotel.approvalStatus === 'pending' && <div className="v-alert">This property is under review. Photos are read-only until review is complete.</div>}
+      {!editable && !approved && hotel.approvalStatus !== 'pending' && <div className="v-alert">Photos cannot be changed while this property is suspended or locked.</div>}
+      <Card title={`Photos · ${hotel.hotelName}`} action={<span>{images.length}/30</span>}>
+        <CardBody>
+          {(editable || approved) && !canManage && <div className="v-alert">Your staff role does not have permission to manage property photos.</div>}
+          {canMutate && <div className="mb-4 flex flex-wrap items-center gap-2">
+            <input ref={fileInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={selectFiles} />
+            <button type="button" className="v-btn secondary" onClick={() => fileInput.current?.click()} disabled={busy || images.length + selectedFiles.length >= 30}><ImagePlus size={15} /> Add photos</button>
+            <span className="text-xs text-slate-500">Up to 10 photos per upload; 30 photos maximum per property.{approved ? ' Additions require admin approval.' : ''}</span>
+          </div>}
+          {selectedFiles.length > 0 && <div className="mb-4 rounded-lg border border-slate-200 p-3">
+            <div className="mb-2 flex items-center justify-between gap-2"><b>Selected photos ({selectedFiles.length})</b><button type="button" className="v-btn secondary small" disabled={busy} onClick={clearSelectedFiles}>Clear</button></div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {selectedFiles.map(({ file, preview }) => <div key={`${file.name}-${file.lastModified}`} className="relative min-w-0"><img className="h-28 w-full rounded object-cover" src={preview} alt={file.name} /><button type="button" className="absolute right-1 top-1 rounded-full bg-white p-1" aria-label={`Remove ${file.name} from upload`} disabled={busy} onClick={() => removeSelectedFile(preview)}><X size={14} /></button><span className="block truncate text-xs">{file.name}</span></div>)}
+            </div>
+            {busy && <div className="mt-2" role="status">Uploading photos: {progress}%<progress className="w-full" max="100" value={progress} /></div>}
+            <button type="button" className="v-btn mt-3" disabled={busy} onClick={upload}>{busy ? `Uploading ${progress}%` : approved ? 'Submit photos for approval' : 'Upload photos'}</button>
+          </div>}
+          {pendingRequest && <div className="v-alert">A change request is awaiting review. You can withdraw it below before submitting another change.</div>}
+          {images.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {images.map((image) => <article key={recordId(image)} className="min-w-0 overflow-hidden rounded-lg border border-slate-200">
+              <img className="h-36 w-full object-cover" src={image.url} alt={image.alt || hotel.hotelName} />
+              <div className="flex items-center justify-between gap-2 p-2"><span className="truncate text-xs capitalize">{image.category || 'photo'}</span>
+                {canMutate && <button type="button" className="v-btn secondary small" aria-label={`Delete photo from ${hotel.hotelName}`} disabled={busy || (approved && images.length <= 3)} title={approved && images.length <= 3 ? 'At least 3 photos must remain.' : 'Delete photo'} onClick={() => removePhoto(image)}><Trash2 size={14} /> Delete</button>}
+              </div>
+            </article>)}
+          </div> : <Empty icon={ImagePlus} title="No photos yet" description="Add one or more property photos to build the gallery." />}
+          {approved && images.length <= 3 && <p className="mt-3 text-xs text-slate-500">At least 3 photos must remain on an approved property.</p>}
+        </CardBody>
+      </Card>
+      <PropertyChangeRequests hotel={hotel} catalog={data.amenities || []} reload={reload} canWithdraw={!isStaff} scope="photos" />
+    </>}
+  </>;
+}
+
+function FacilitiesRulesEditor({ data, propertyId, onPropertyChange, reload }) {
+  const auth = useAuth('vendor');
+  const hotel = data.selected?.hotel;
+  const hotels = data.hotels || [];
+  const catalog = (data.amenities || []).filter((amenity) => ['hotel', 'both', undefined].includes(amenity.group));
+  const isStaff = auth.user?.role === 'vendor_staff';
+  const canManage = !isStaff || auth.user?.vendorPermissions?.includes('properties.manage');
+  const approved = hotel?.approvalStatus === 'approved';
+  const editable = ['draft', 'rejected'].includes(hotel?.approvalStatus);
+  const [amenities, setAmenities] = useState([]);
+  const [idRequired, setIdRequired] = useState(true);
+  const [petsAllowed, setPetsAllowed] = useState(false);
+  const [smokingAllowed, setSmokingAllowed] = useState(false);
+  const [rules, setRules] = useState([]);
+  const [newRule, setNewRule] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pendingRequest = hotel?.changeRequests?.find((request) => request.status === 'pending');
+  const canRequestApproval = approved && !isStaff;
+  const canSave = canManage && !pendingRequest && (editable || canRequestApproval);
+  const catalogIds = new Set(catalog.map(recordId));
+  const unavailableAmenities = (hotel?.amenities || []).filter((item) => {
+    const id = String(item?._id || item?.id || item);
+    return amenities.includes(id) && !catalogIds.has(id);
+  });
+  const originalAmenities = (hotel?.amenities || []).map((item) => String(item?._id || item?.id || item)).sort();
+  const originalRules = hotel?.policies?.other || [];
+  const cleanedRules = rules.map((rule) => rule.trim()).filter(Boolean);
+  const dirty = !sameList([...amenities].sort(), originalAmenities)
+    || idRequired !== (hotel?.policies?.idRequired !== false)
+    || petsAllowed !== Boolean(hotel?.policies?.petsAllowed)
+    || smokingAllowed !== Boolean(hotel?.policies?.smokingAllowed)
+    || !sameList(cleanedRules, originalRules);
+
+  useEffect(() => {
+    if (!hotel) return;
+    setAmenities((hotel.amenities || []).map((item) => String(item?._id || item?.id || item)));
+    setIdRequired(hotel.policies?.idRequired !== false);
+    setPetsAllowed(Boolean(hotel.policies?.petsAllowed));
+    setSmokingAllowed(Boolean(hotel.policies?.smokingAllowed));
+    setRules((hotel.policies?.other || []).slice(0, 15));
+  }, [hotel]);
+
+  const toggleAmenity = (id) => setAmenities((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  const addRule = () => {
+    const value = newRule.trim();
+    if (!value) return;
+    if (value.length > 200) { toast.error('Each rule can be at most 200 characters.'); return; }
+    if (rules.length >= 15) { toast.error('You can add at most 15 rules.'); return; }
+    setRules((current) => [...current, value]);
+    setNewRule('');
+  };
+  const save = async () => {
+    if (!hotel) return;
+    setBusy(true);
+    try {
+      await vendorService.updateFacilitiesRules(recordId(hotel), {
+        amenities,
+        policies: { idRequired, petsAllowed, smokingAllowed, other: cleanedRules },
+      });
+      toast.success(approved ? 'Amenities and rules submitted for admin approval.' : 'Amenities and rules saved.');
+      reload();
+    } catch (error) {
+      toast.error(extractError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const groups = catalog.reduce((result, amenity) => {
+    const type = amenity.type?.trim() || 'General';
+    result[type] = [...(result[type] || []), amenity];
+    return result;
+  }, {});
+
+  return <>
+    <PropertyPicker hotels={hotels} propertyId={propertyId} onChange={onPropertyChange} />
+    {hotels.length > 0 && !hotel && <Card><CardBody><Empty icon={Building2} title="Choose a property" description="Select which property's amenities and rules you want to manage." /></CardBody></Card>}
+    {hotel && <>
+      {hotel.approvalStatus === 'pending' && <div className="v-alert">This property is under review. Amenities and rules are read-only until review is complete.</div>}
+      {!editable && !approved && hotel.approvalStatus !== 'pending' && <div className="v-alert">Amenities and rules cannot be changed while this property is suspended or locked.</div>}
+      {(editable || approved) && !canManage && <div className="v-alert">Your staff role does not have permission to manage property amenities and rules.</div>}
+      <Card title={`Amenities · ${hotel.hotelName}`}>
+        <CardBody>
+          {Object.entries(groups).length ? <div className="grid gap-4 sm:grid-cols-2">
+            {Object.entries(groups).map(([type, items]) => <fieldset key={type} className="min-w-0 rounded-lg border border-slate-200 p-3">
+              <legend className="px-1 text-sm font-semibold">{type}</legend>
+              <div className="grid gap-2 sm:grid-cols-2">{items.map((amenity) => {
+                const id = recordId(amenity);
+                return <label key={id} className="flex min-w-0 items-start gap-2 text-sm"><input type="checkbox" checked={amenities.includes(id)} disabled={!canSave || busy} onChange={() => toggleAmenity(id)} /><span className="break-words">{amenity.name}</span></label>;
+              })}</div>
+            </fieldset>)}
+          </div> : <Empty icon={Building2} title="No amenities available" description="The admin-managed amenity catalogue has no active hotel amenities." />}
+          {unavailableAmenities.map((item) => {
+            const id = String(item?._id || item?.id || item);
+            return <label key={id} className="mt-2 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked disabled={!canSave || busy} onChange={() => toggleAmenity(id)} />{item.name || `Unavailable amenity (${id})`} <span className="text-xs">Remove this retired amenity to stop using it.</span></label>;
+          })}
+        </CardBody>
+      </Card>
+      <Card title={`Facilities & Rules · ${hotel.hotelName}`}>
+        <CardBody>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={idRequired} disabled={!canSave || busy} onChange={(event) => setIdRequired(event.target.checked)} />Photo ID required</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={petsAllowed} disabled={!canSave || busy} onChange={(event) => setPetsAllowed(event.target.checked)} />Pets allowed</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={smokingAllowed} disabled={!canSave || busy} onChange={(event) => setSmokingAllowed(event.target.checked)} />Smoking allowed</label>
+          </div>
+          <section className="mt-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="m-0 text-sm font-semibold">Other rules</h3><span className="text-xs text-slate-500">{rules.length}/15</span></div>
+            {rules.map((rule, index) => <div key={`${index}-${rule}`} className="mb-2 flex min-w-0 items-center gap-2">
+              <input className="v-input min-w-0 flex-1" maxLength={200} value={rule} disabled={!canSave || busy} onChange={(event) => setRules((current) => current.map((item, i) => i === index ? event.target.value : item))} aria-label={`Rule ${index + 1}`} />
+              <button type="button" className="v-btn secondary small" disabled={!canSave || busy} aria-label={`Delete rule ${index + 1}`} onClick={() => setRules((current) => current.filter((_, i) => i !== index))}><Trash2 size={14} /></button>
+            </div>)}
+            {rules.length < 15 && <div className="flex flex-wrap gap-2">
+              <input className="v-input min-w-0 flex-1" maxLength={200} value={newRule} disabled={!canSave || busy} onChange={(event) => setNewRule(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addRule(); } }} placeholder="Add another property rule" aria-label="New property rule" />
+              <button type="button" className="v-btn secondary" disabled={!canSave || busy || !newRule.trim()} onClick={addRule}><Plus size={14} /> Add rule</button>
+            </div>}
+          </section>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <button type="button" className="v-btn" disabled={!canSave || busy || !dirty} onClick={save}>{busy ? 'Saving…' : approved ? 'Submit for admin approval' : 'Save facilities & rules'}</button>
+            {approved && <span className="text-xs text-slate-500">The live listing changes only after admin approval.</span>}
+            {pendingRequest && <span className="text-xs text-slate-500">A pending property request must be resolved first.</span>}
+          </div>
+        </CardBody>
+      </Card>
+      <PropertyChangeRequests hotel={hotel} catalog={catalog} reload={reload} canWithdraw={!isStaff} scope="facilities" />
+    </>}
+  </>;
 }
 
 function PoliciesContent({ data }) {

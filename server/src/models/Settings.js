@@ -17,6 +17,10 @@ const schema = new mongoose.Schema({
   holdMinutes: { type: Number, default: 15, min: 3, max: 120 },
   settlementDelayDays: { type: Number, default: 1, min: 0, max: 30 }, // days after check-out before funds become payable
   minPayoutAmount: { type: Number, default: 1000, min: 1 },
+  minRoomPrice: { type: Number, default: 1, min: 1, max: 1_000_000 },
+  largePriceChangePercent: { type: Number, default: 30, min: 1, max: 100 },
+  maxPercentageDiscount: { type: Number, default: 50, min: 1, max: 50 },
+  vendorCancellationFlagThreshold: { type: Number, default: 3, min: 2, max: 100 },
   maxStayNights: { type: Number, default: 30 },
   maxAdvanceDays: { type: Number, default: 365 },
   maxRoomsPerBooking: { type: Number, default: 5 },
@@ -24,6 +28,8 @@ const schema = new mongoose.Schema({
   requireVerifiedContactToBook: { type: Boolean, default: true },
   reviewAutoApprove: { type: Boolean, default: false },
   reviewWindowDays: { type: Number, default: 90 },
+  childPolicyText: { type: String, trim: true, maxlength: 2000, default: 'not' },
+  extraBedPolicyText: { type: String, trim: true, maxlength: 2000 },
   contact: { phone: String, email: String, address: String },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });

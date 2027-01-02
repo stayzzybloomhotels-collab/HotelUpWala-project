@@ -133,7 +133,8 @@ export default function PromotionsPage() {
     };
     try {
       if (editing) {
-        const { code, ...updatePayload } = payload;
+        const updatePayload = { ...payload };
+        delete updatePayload.code;
         await vendorService.updatePromotion(editing, updatePayload);
       }
       else await vendorService.createPromotion(payload);
@@ -240,10 +241,29 @@ export default function PromotionsPage() {
           <CardBody>
             <form onSubmit={submit}>
               <div className="v-form-grid">
-                <Field label="Offer code" value={form.code} onChange={set('code')} required maxLength={24} placeholder="SUMMER25" />
+                <Field
+                  label="Offer code"
+                  value={form.code}
+                  onChange={set('code')}
+                  required
+                  maxLength={24}
+                  placeholder="SUMMER25"
+                  disabled={Boolean(editing)}
+                  hint={editing ? 'Offer codes are locked after creation.' : 'This code cannot be changed after the offer is created.'}
+                />
                 <Field label="Title" value={form.title} onChange={set('title')} required maxLength={100} />
                 <Field label="Discount type" value={form.discountType} onChange={set('discountType')} options={[{ value: 'percentage', label: 'Percentage' }, { value: 'flat', label: 'Flat amount' }]} />
-                <Field label="Discount value" type="number" min="0.01" step="0.01" value={form.value} onChange={set('value')} required />
+                <Field
+                  label="Discount value"
+                  type="number"
+                  min="0.01"
+                  max={form.discountType === 'percentage' ? 100 : undefined}
+                  step="0.01"
+                  value={form.value}
+                  onChange={set('value')}
+                  required
+                  hint={form.discountType === 'percentage' ? 'The platform-configured percentage discount limit is enforced when saving.' : undefined}
+                />
                 <Field label="Maximum discount (optional)" type="number" min="0.01" step="0.01" value={form.maxDiscount} onChange={set('maxDiscount')} />
                 <Field label="Minimum booking amount (optional)" type="number" min="0" step="0.01" value={form.minBookingAmount} onChange={set('minBookingAmount')} />
                 <Field label="Valid from" type="date" value={form.validFrom} onChange={set('validFrom')} />

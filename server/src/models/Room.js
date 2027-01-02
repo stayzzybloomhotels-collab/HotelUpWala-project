@@ -13,8 +13,13 @@ const roomSchema = new mongoose.Schema({
   maxGuests: { type: Number, required: true, min: 1, max: 30 },
   baseOccupancy: { type: Number, default: 2, min: 1 }, // guests per room included in the price
   roomSize: { type: String, trim: true }, // e.g. "340 sq ft"
+  inclusions: {
+    type: [{ type: String, trim: true, maxlength: 80 }],
+    default: [],
+    validate: { validator: (items) => items.length <= 15, message: 'A room can have at most 15 inclusions' },
+  },
   totalRooms: { type: Number, required: true, min: 1, max: 500 },
-  basePrice: { type: Number, required: true, min: 0 }, // default nightly price; date-wise overrides live in RoomInventory
+  basePrice: { type: Number, required: true, min: 1 }, // default nightly price; date-wise overrides live in RoomInventory
   compareAtPrice: { type: Number, min: 0 }, // optional struck-through price shown to customers
   extraGuestPrice: { type: Number, default: 0, min: 0 }, // per extra guest per night above baseOccupancy
   amenities: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Amenity' }],

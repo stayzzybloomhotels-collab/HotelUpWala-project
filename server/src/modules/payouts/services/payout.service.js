@@ -11,6 +11,9 @@ import { decisionEmail } from '../../../templates/email.js';
 /** Vendor asks to withdraw available funds. The amount is checked against the LEDGER (never a client value) under a per-vendor lock. */
 export async function requestPayout(vendor, user, { amount, note }) {
   if (vendor.approvalStatus !== VENDOR_STATUS.APPROVED || vendor.kycStatus !== KYC_STATUS.VERIFIED) throw ApiError.forbidden('Payouts require an approved vendor with verified KYC', 'VENDOR_NOT_APPROVED');
+  if (vendor.bankChangeRequests?.some((request) => request.status === 'pending')) {
+    throw ApiError.conflict('Payouts are paused while your bank account change is being verified', 'BANK_CHANGE_PENDING');
+  }
   if (!vendor.bank?.accountNumberEnc) throw ApiError.unprocessable('Add your bank details in KYC before requesting a payout', 'NO_BANK_DETAILS');
   const s = await getSettings();
   const amt = round2(amount);

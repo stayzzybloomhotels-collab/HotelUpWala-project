@@ -24,7 +24,7 @@ export function labelize(value) {
 export function displayValue(value) {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'object') return value.name || value.title || value.email || value._id || JSON.stringify(value);
+  if (typeof value === 'object') return value.name || value.title || value.email || value._id || 'Details available';
   return String(value);
 }
 

@@ -155,10 +155,10 @@ export const updateContact = asyncHandler(async (req, res) => {
 export const tickets = asyncHandler(async (req, res) => {
   const { page, limit, status, priority, category } = req.valid.query;
   const f = { ...(status && { status }), ...(priority && { priority }), ...(category && { category }) };
-  const [items, total] = await Promise.all([SupportTicket.find(f).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit).select('-messages').populate('userId', 'name email').lean(), SupportTicket.countDocuments(f)]);
+  const [items, total] = await Promise.all([SupportTicket.find(f).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit).select('-messages').populate('userId', 'name email').populate('hotelId', 'hotelName').lean(), SupportTicket.countDocuments(f)]);
   paginated(res, items, { page, limit, total });
 });
-export const ticketDetail = asyncHandler(async (req, res) => { const t = await SupportTicket.findById(req.valid.params.id).populate('userId', 'name email mobile role').lean(); if (!t) throw ApiError.notFound('Ticket not found'); ok(res, t); });
+export const ticketDetail = asyncHandler(async (req, res) => { const t = await SupportTicket.findById(req.valid.params.id).populate('userId', 'name email mobile role').populate('hotelId', 'hotelName').lean(); if (!t) throw ApiError.notFound('Ticket not found'); ok(res, t); });
 export const ticketReply = asyncHandler(async (req, res) => {
   const t = await SupportTicket.findById(req.valid.params.id);
   if (!t) throw ApiError.notFound('Ticket not found');

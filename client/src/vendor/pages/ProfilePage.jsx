@@ -19,6 +19,8 @@ export default function ProfilePage({ onboarding = false }) {
   }, []);
   const [form, setForm] = useState(null);
   const [kycForm, setKycForm] = useState(null);
+  const [bankChangeForm, setBankChangeForm] = useState({ accountHolderName: '', accountNumber: '', ifsc: '', bankName: '', branch: '', upiId: '' });
+  const [bankProof, setBankProof] = useState(null);
   const [docType, setDocType] = useState('pan_card');
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [busy, setBusy] = useState('');
@@ -26,7 +28,12 @@ export default function ProfilePage({ onboarding = false }) {
   const result = state.data || {};
   const profile = oneFrom(result.profile) || {};
   const kyc = oneFrom(result.kyc) || {};
+  const profileRequests = Array.isArray(profile.profileChangeRequests) ? profile.profileChangeRequests : [];
+  const latestProfileRequest = profileRequests[profileRequests.length - 1];
   const documents = rowsFrom(kyc.documents);
+  const bankChangeRequests = rowsFrom(kyc.bankChangeRequests);
+  const latestBankChangeRequest = bankChangeRequests[bankChangeRequests.length - 1];
+  const pendingBankChangeRequest = bankChangeRequests.find((request) => request.status === 'pending');
   const locked = !['not_submitted', 'rejected'].includes(kyc.kycStatus || 'not_submitted');
 
   if (!form && result.profile) {
@@ -124,6 +131,33 @@ export default function ProfilePage({ onboarding = false }) {
     finally { setBusy(''); }
   };
 
+  const requestBankChange = async (event) => {
+    event.preventDefault();
+    if (!bankProof) { setError('Upload a bank proof document to submit this request.'); return; }
+    setBusy('bank-change'); setError('');
+    try {
+      await vendorService.requestBankChange({
+        ...bankChangeForm,
+        ifsc: bankChangeForm.ifsc.trim().toUpperCase(),
+      }, bankProof);
+      setBankChangeForm({ accountHolderName: '', accountNumber: '', ifsc: '', bankName: '', branch: '', upiId: '' });
+      setBankProof(null);
+      toast.success('Bank account change submitted for verification. Payouts are paused until review.');
+      state.reload();
+    } catch (requestError) { setError(extractError(requestError)); }
+    finally { setBusy(''); }
+  };
+  const withdrawBankChange = async () => {
+    if (!pendingBankChangeRequest || !window.confirm('Withdraw this pending bank account change?')) return;
+    setBusy('bank-withdraw'); setError('');
+    try {
+      await vendorService.withdrawBankChange(recordId(pendingBankChangeRequest));
+      toast.success('Bank change request withdrawn.');
+      state.reload();
+    } catch (requestError) { setError(extractError(requestError)); }
+    finally { setBusy(''); }
+  };
+
   const uploadLogo = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -160,11 +194,16 @@ export default function ProfilePage({ onboarding = false }) {
       actions={onboarding && <Status value={kyc.kycStatus || 'not_submitted'} />} />
     {error && <div className="v-alert error" role="alert">{error}</div>}
     {kyc.rejectionReason && <div className="v-alert error"><b>Verification feedback:</b> {kyc.rejectionReason}</div>}
+    {latestProfileRequest && <div className={`v-alert${latestProfileRequest.status === 'rejected' ? ' error' : ''}`}>
+      Business identity change request: <Status value={latestProfileRequest.status} />.
+      {latestProfileRequest.rejectionReason && <> Review feedback: {latestProfileRequest.rejectionReason}</>}
+    </div>}
     <div style={{ display: 'grid', gap: 16 }}>
       <Card title="Business information"><CardBody>
+        <p style={{ marginTop: 0, color: '#758396', fontSize: 11 }}>Logo and about text apply directly. Owner name, contact details and business address require admin approval after account approval.</p>
         <form onSubmit={saveProfile}>
           <div className="v-form-grid">
-            <Field label="Business name" value={profile.businessName || ''} disabled />
+            <Field label="Business name" value={profile.businessName || ''} disabled hint="To request a business name correction, contact Help & Support." />
             <Field label="Account holder" value={form?.ownerName || ''} onChange={setProfile('ownerName')} placeholder="Owner or authorized contact" />
             <Field label="Business email" value={form?.businessEmail || ''} onChange={setProfile('businessEmail')} type="email" />
             <Field label="Business mobile" value={form?.businessMobile || ''} onChange={setProfile('businessMobile')} type="tel" />
@@ -188,7 +227,7 @@ export default function ProfilePage({ onboarding = false }) {
       <Card title="KYC and payout details" action={<Status value={kyc.kycStatus || 'not_submitted'} />}>
         <CardBody>
           <p style={{ marginTop: 0, color: '#758396', fontSize: 11 }}>Sensitive account numbers are never displayed after saving. Add a new value only when updating an existing record.</p>
-          {locked && <div className="v-alert">KYC edits are locked while your information is under review or verified. Contact support if you need help.</div>}
+          {locked && <div className="v-alert">KYC identity details are locked while your information is under review or verified. Verified partners can request a bank change with new proof below.</div>}
           <form onSubmit={saveKyc}>
             <div className="v-form-grid">
               <Field label="GSTIN (optional)" value={kycForm?.GSTIN || ''} onChange={setKyc('GSTIN')} disabled={locked} placeholder="15-character GSTIN" />
@@ -204,6 +243,29 @@ export default function ProfilePage({ onboarding = false }) {
             {kyc.hasBank && profile.bank?.accountNumberMasked && <p style={{ color: '#8491a0', fontSize: 10 }}>Saved account: {profile.bank.accountNumberMasked} · {profile.bank.bankName || 'Bank account'}</p>}
             <div className="v-form-actions"><button className="v-btn" disabled={busy === 'kyc' || locked}>{busy === 'kyc' ? 'Saving…' : 'Save KYC details'}</button></div>
           </form>
+          {kyc.kycStatus === 'verified' && kyc.hasBank && <div style={{ marginTop: 18, borderTop: '1px solid #e8edf2', paddingTop: 16 }}>
+            <h3 style={{ margin: '0 0 8px', color: '#20344b', fontSize: 13 }}>Request a bank account change</h3>
+            <p style={{ marginTop: 0, color: '#758396', fontSize: 11 }}>Your current account stays active until an administrator verifies the new details and proof. Payouts pause while this request is pending.</p>
+            {latestBankChangeRequest && <div className={`v-alert${latestBankChangeRequest.status === 'rejected' ? ' error' : ''}`}>
+              Latest request: <Status value={latestBankChangeRequest.status} /> {latestBankChangeRequest.rejectionReason ? `· ${latestBankChangeRequest.rejectionReason}` : ''}
+              {pendingBankChangeRequest && <button type="button" className="v-btn secondary small" style={{ marginLeft: 10 }} onClick={withdrawBankChange} disabled={Boolean(busy)}>Withdraw request</button>}
+            </div>}
+            {!pendingBankChangeRequest && <form onSubmit={requestBankChange}>
+              <div className="v-form-grid">
+                <Field label="New account holder" required value={bankChangeForm.accountHolderName} onChange={(value) => setBankChangeForm((current) => ({ ...current, accountHolderName: value }))} />
+                <Field label="New account number" required value={bankChangeForm.accountNumber} onChange={(value) => setBankChangeForm((current) => ({ ...current, accountNumber: value }))} inputMode="numeric" />
+                <Field label="New IFSC" required value={bankChangeForm.ifsc} onChange={(value) => setBankChangeForm((current) => ({ ...current, ifsc: value }))} />
+                <Field label="Bank name" required value={bankChangeForm.bankName} onChange={(value) => setBankChangeForm((current) => ({ ...current, bankName: value }))} />
+                <Field label="Branch (optional)" value={bankChangeForm.branch} onChange={(value) => setBankChangeForm((current) => ({ ...current, branch: value }))} />
+                <Field label="UPI ID (optional)" value={bankChangeForm.upiId} onChange={(value) => setBankChangeForm((current) => ({ ...current, upiId: value }))} />
+                <label className="v-field full">New bank proof (image or PDF)
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required onChange={(event) => setBankProof(event.target.files?.[0] || null)} />
+                  <small>{bankProof?.name || 'Upload a cancelled cheque, bank statement or passbook proof.'}</small>
+                </label>
+              </div>
+              <div className="v-form-actions"><button className="v-btn" disabled={busy === 'bank-change'}>{busy === 'bank-change' ? 'Submitting…' : 'Submit bank change for review'}</button></div>
+            </form>}
+          </div>}
         </CardBody>
       </Card>
       <Card title="Verification documents">

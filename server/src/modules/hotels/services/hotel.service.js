@@ -162,9 +162,10 @@ export async function findPublicHotel(idOrSlug) {
 export async function getHotelDetails(idOrSlug, q) {
   const h = await findPublicHotel(idOrSlug);
   const stay = await parseStay(q);
-  const [vendor, rooms] = await Promise.all([
+  const [vendor, rooms, settings] = await Promise.all([
     Vendor.findById(h.vendorId).select('businessName businessAddress rating about logo').lean(),
     Room.find({ hotelId: h._id, active: true, deletedAt: null }).populate('amenities', 'name slug icon').sort({ basePrice: 1 }).lean(),
+    getSettings(),
   ]);
   const nights = stay ? eachNight(stay.ci, stay.co) : null;
   const out = await Promise.all(rooms.map(async (r) => {
@@ -202,10 +203,18 @@ export async function getHotelDetails(idOrSlug, q) {
     id: h._id, slug: h.slug, hotelName: h.hotelName, description: h.description, highlights: h.highlights, category: h.category, propertyType: h.propertyType,
     address: h.address, city: h.city, state: h.state, country: h.country, postalCode: h.postalCode, latitude: h.latitude, longitude: h.longitude, starRating: h.starRating,
     images: (h.images || []).map((i) => ({ url: i.url, alt: i.alt, isPrimary: i.isPrimary, order: i.order })), amenities: h.amenities, facilities: h.facilities,
-    checkInTime: h.checkInTime, checkOutTime: h.checkOutTime, policies: h.policies, cancellationPolicy: standardPolicy(h.cancellationPolicy),
-    privacyPolicy: h.privacyPolicy?.content && h.privacyPolicy?.approvedAt
-      ? { content: h.privacyPolicy.content, version: h.privacyPolicy.version, approvedAt: h.privacyPolicy.approvedAt }
-      : null,
+    checkInTime: h.checkInTime, checkOutTime: h.checkOutTime,
+    policies: {
+      idRequired: h.policies?.idRequired,
+      petsAllowed: h.policies?.petsAllowed,
+      smokingAllowed: h.policies?.smokingAllowed,
+      other: h.policies?.other || [],
+    },
+    platformPolicies: {
+      childPolicyText: settings.childPolicyText || '',
+      extraBedPolicyText: settings.extraBedPolicyText || '',
+    },
+    cancellationPolicy: standardPolicy(h.cancellationPolicy),
     instantBooking: h.instantBooking,
     coupleFriendly: h.coupleFriendly, featured: h.featured, averageRating: h.averageRating, totalReviews: h.totalReviews, startingPrice: h.startingPrice,
     managedBy: vendorPublic(vendor), rooms: out,

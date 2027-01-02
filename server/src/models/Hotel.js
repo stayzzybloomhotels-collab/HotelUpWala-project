@@ -10,6 +10,11 @@ const imageSchema = new mongoose.Schema({
     default: "cloudinary",
   },
   alt: String,
+  category: {
+    type: String,
+    enum: ["exterior", "rooms", "bathroom", "dining", "amenities", "lobby", "surroundings", "other"],
+    default: "other",
+  },
   isPrimary: { type: Boolean, default: false },
   order: { type: Number, default: 0 },
 });
@@ -25,9 +30,14 @@ const privacyPolicyVersionSchema = new mongoose.Schema({
   changeRequestId: mongoose.Schema.Types.ObjectId,
 });
 const changeRequestSchema = new mongoose.Schema({
+  entityType: { type: String, enum: ["property", "room", "inventory"], default: "property" },
+  operation: { type: String, default: "update" },
+  roomId: { type: mongoose.Schema.Types.ObjectId, ref: "Room" },
   changes: { type: mongoose.Schema.Types.Mixed, default: {} },
+  oldValue: mongoose.Schema.Types.Mixed,
+  newValue: mongoose.Schema.Types.Mixed,
   privacyPolicyVersion: Number,
-  status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
+  status: { type: String, enum: ["pending", "approved", "rejected", "withdrawn"], default: "pending" },
   submittedAt: { type: Date, default: Date.now },
   submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   reviewedAt: Date,

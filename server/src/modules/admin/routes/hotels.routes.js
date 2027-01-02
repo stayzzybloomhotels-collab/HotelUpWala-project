@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { validate } from '../../../middlewares/validate.js';
 import { adminGuard } from '../../../middlewares/auth.js';
+import { uploadImages, requireFiles } from '../../../middlewares/upload.js';
 import * as c from '../controllers/hotel.controller.js';
 import * as v from '../validators/admin.validator.js';
+import * as hotelValidator from '../../hotels/validators/hotel.validator.js';
 import { idParam } from '../../../validators/common.js';
 
 const r = Router();
@@ -10,6 +12,9 @@ r.get('/', ...adminGuard('hotels.view'), validate({ query: v.hotelList }), c.lis
 r.get('/change-requests', ...adminGuard('hotels.view'), c.listChangeRequests);
 r.get('/:id', ...adminGuard('hotels.view'), validate({ params: idParam }), c.detail);
 r.patch('/:id', ...adminGuard('hotels.manage'), validate({ params: idParam, body: v.adminHotelUpdate }), c.updateHotel);
+r.post('/:id/images', ...adminGuard('hotels.manage'), validate({ params: idParam }), ...uploadImages('images', 10), requireFiles, c.uploadHotelImages);
+r.patch('/:id/images', ...adminGuard('hotels.manage'), validate({ params: idParam, body: hotelValidator.imageOrder }), c.arrangeHotelImages);
+r.delete('/:id/images/:imageId', ...adminGuard('hotels.manage'), validate({ params: hotelValidator.idAndImage }), c.deleteHotelImage);
 r.post('/:id/privacy-policy/:version/approve', ...adminGuard('hotels.manage'), validate({ params: v.hotelPolicyVersionParams }), c.approvePrivacyPolicy);
 r.post('/:id/privacy-policy/:version/reject', ...adminGuard('hotels.manage'), validate({ params: v.hotelPolicyVersionParams, body: v.reasonBody }), c.rejectPrivacyPolicy);
 r.post('/:id/change-requests/:requestId/:decision', ...adminGuard('hotels.manage'), validate({ params: v.changeRequestParams, body: v.reasonBody.partial().optional() }), c.decideChangeRequest);

@@ -17,12 +17,13 @@ import { escapeRegex } from '../../../utils/slug.js';
 import { vendorOwnsHotel } from '../../../middlewares/auth.js';
 import { ROLES } from '../../../constants/index.js';
 import { assertUniqueProperty } from '../services/propertyIdentity.js';
+import { assertCompareAtPrice, assertMinimumRoomPrice, exceedsPriceChangeLimit } from '../../../utils/rateRules.js';
 
 const DAILY_ROOM_FIELDS = new Set(['basePrice', 'extraGuestPrice', 'totalRooms']);
 
 function assertEditableListing(hotel) {
   if (![HOTEL_STATUS.DRAFT, HOTEL_STATUS.REJECTED].includes(hotel.approvalStatus)) {
-    throw ApiError.conflict('Submitted properties cannot be changed directly. Submit a change request for admin approval.', 'PROPERTY_LOCKED');
+    throw ApiError.conflict('Submitted properties are read-only for vendors. Request a correction through support.', 'PROPERTY_LOCKED');
   }
 }
 
@@ -63,7 +64,7 @@ export const createHotel = asyncHandler(async (req, res) => {
   const hotel = await Hotel.create({
     ...b, identityKey: await assertUniqueProperty(b), vendorId: req.vendor._id,
     slug: await uniqueSlug(b.hotelName, b.city), cancellationPolicy: normalizePolicy(b.cancellationPolicy) || normalizePolicy({ type: 'free' }),
-    approvalStatus: HOTEL_STATUS.DRAFT, privacyPolicyRequired: true, vendorActive: true, isActive: true,
+    approvalStatus: HOTEL_STATUS.DRAFT, vendorActive: true, isActive: true,
     approvalHistory: [{ status: HOTEL_STATUS.DRAFT, actor: req.user._id }],
   }).catch((error) => {
     if (error?.code === 11000) throw ApiError.conflict('A property with the same name and address is already registered', 'DUPLICATE_PROPERTY');
@@ -111,6 +112,7 @@ export const listHotels = asyncHandler(async (req, res) => {
 
 export const getHotel = asyncHandler(async (req, res) => {
   const h = await ownedHotel(req, req.valid.params.id);
+  await h.populate('amenities', 'name type group active');
   const rooms = await Room.find({ hotelId: h._id, deletedAt: null }).sort({ createdAt: 1 });
   ok(res, { hotel: h.toJSON(), rooms, approval: { status: h.approvalStatus, rejectionReason: h.rejectionReason, suspensionReason: h.suspensionReason, reviewFlag: h.reviewFlag } });
 });
@@ -124,9 +126,8 @@ export const updateHotel = asyncHandler(async (req, res) => {
   if (b.hotelName !== undefined || b.address !== undefined || b.city !== undefined || b.state !== undefined || b.postalCode !== undefined) {
     h.identityKey = await assertUniqueProperty({ ...h.toObject(), ...b, address: b.address || h.address }, h._id);
   }
-  const { cancellationPolicy, privacyPolicyDraft, ...rest } = b;
+  const { cancellationPolicy, ...rest } = b;
   Object.assign(h, rest);
-  if (privacyPolicyDraft !== undefined) h.privacyPolicyDraft = privacyPolicyDraft;
   if (cancellationPolicy) h.cancellationPolicy = normalizePolicy(cancellationPolicy);
   if (b.hotelName || b.city) h.slug = h.slug; // slug is stable after creation (SEO); renames never break links
   await h.save();
@@ -134,88 +135,170 @@ export const updateHotel = asyncHandler(async (req, res) => {
   ok(res, h);
 });
 
+export const updateFacilitiesRules = asyncHandler(async (req, res) => {
+  const hotel = await ownedHotel(req, req.valid.params.id);
+  const body = req.valid.body;
+  const settings = { ...(body.policies || {}) };
+  const changes = {};
+
+  if (body.amenities !== undefined) {
+    const existingIds = new Set(hotel.amenities.map(String));
+    await assertRefs({ amenities: body.amenities.filter((id) => !existingIds.has(String(id))) });
+    const currentIds = hotel.amenities.map(String).sort();
+    const nextIds = [...body.amenities].sort();
+    if (JSON.stringify(currentIds) !== JSON.stringify(nextIds)) changes.amenities = body.amenities;
+  }
+  const oldPolicies = {};
+  const newPolicies = {};
+  for (const [key, value] of Object.entries(settings)) {
+    const previous = key === 'other' ? (hotel.policies?.other || []) : Boolean(hotel.policies?.[key]);
+    const equal = Array.isArray(value) && Array.isArray(previous)
+      ? JSON.stringify(value) === JSON.stringify(previous)
+      : value === previous;
+    if (!equal) {
+      oldPolicies[key] = previous;
+      newPolicies[key] = value;
+    }
+  }
+  if (Object.keys(newPolicies).length) {
+    changes.policies = newPolicies;
+  }
+  if (!Object.keys(changes).length) throw ApiError.badRequest('There are no changes to save', 'NO_CHANGES');
+
+  const status = hotel.approvalStatus;
+  if ([HOTEL_STATUS.DRAFT, HOTEL_STATUS.REJECTED].includes(status)) {
+    if (changes.amenities) hotel.amenities = changes.amenities;
+    for (const [key, value] of Object.entries(newPolicies)) hotel.set(`policies.${key}`, value);
+    await hotel.save();
+    await audit(req, { action: 'hotel.facilities_rules.update', entityType: 'Hotel', entityId: hotel._id, summary: 'Vendor updated amenities and hotel rules' });
+    return ok(res, hotel);
+  }
+  if (status !== HOTEL_STATUS.APPROVED) {
+    throw ApiError.conflict('This property is read-only while it is under review or suspended', 'PROPERTY_LOCKED');
+  }
+
+  const oldValue = {
+    ...(changes.amenities ? { amenities: hotel.amenities.map(String) } : {}),
+    ...(Object.keys(oldPolicies).length ? { policies: oldPolicies } : {}),
+  };
+  const newValue = {
+    ...(changes.amenities ? { amenities: changes.amenities } : {}),
+    ...(Object.keys(newPolicies).length ? { policies: newPolicies } : {}),
+  };
+  const changeRequest = await createVendorChangeRequest(req, hotel, {
+    entityType: 'property',
+    operation: 'amenities_rules_update',
+    changes,
+    oldValue,
+    newValue,
+  });
+  return created(res, { status: 'pending', changeRequest });
+});
+
 export const requestHotelChange = asyncHandler(async (req, res) => {
-  if (req.user.role === ROLES.VENDOR_STAFF) throw ApiError.forbidden('Only the vendor owner can request sensitive property changes', 'STAFF_PROPERTY_CHANGE_DENIED');
   const h = await ownedHotel(req, req.valid.params.id);
-  if (h.approvalStatus !== HOTEL_STATUS.APPROVED) throw ApiError.conflict('Change requests are only available for approved properties', 'INVALID_STATE');
-  if (h.changeRequests.some((request) => request.status === 'pending')) {
-    throw ApiError.conflict('There is already a property change request awaiting review', 'CHANGE_REQUEST_PENDING');
-  }
-  const changes = { ...req.valid.body.changes };
-  const privacyPolicy = changes.privacyPolicy;
-  delete changes.privacyPolicy;
-  await assertRefs(changes);
-  if (Object.keys(changes).length > 0 || privacyPolicy) {
-    if (changes.hotelName !== undefined || changes.address !== undefined || changes.city !== undefined || changes.state !== undefined || changes.postalCode !== undefined) {
-      await assertUniqueProperty({ ...h.toObject(), ...changes, address: changes.address || h.address }, h._id);
-    }
-    let privacyPolicyVersion;
-    let pendingPolicy;
-    if (privacyPolicy) {
-      privacyPolicyVersion = (h.privacyPolicyVersions.reduce((max, entry) => Math.max(max, entry.version), 0)) + 1;
-      pendingPolicy = h.privacyPolicyVersions.create({
-        version: privacyPolicyVersion, content: privacyPolicy, status: 'pending',
-        submittedAt: new Date(), submittedBy: req.user._id,
-      });
-      h.privacyPolicyVersions.push(pendingPolicy);
-    }
-    const request = h.changeRequests.create({
-      changes, ...(privacyPolicyVersion ? { privacyPolicyVersion } : {}),
-      submittedAt: new Date(), submittedBy: req.user._id,
-    });
-    h.changeRequests.push(request);
-    if (pendingPolicy) pendingPolicy.changeRequestId = request._id;
-    await h.save();
-    await notifyAdmins({ type: 'hotel_change_requested', title: 'Property changes awaiting review', message: `${h.hotelName} submitted property changes`, data: { hotelId: h._id } });
-    await audit(req, { action: 'hotel.change_request', entityType: 'Hotel', entityId: h._id, summary: 'Vendor submitted changes for approval', meta: { fields: Object.keys(changes), privacyPolicyVersion } });
-    created(res, { status: 'pending', changeRequest: request });
-    return;
-  }
-  throw ApiError.badRequest('At least one admin-reviewed property field or privacy policy is required', 'EMPTY_CHANGE_REQUEST');
+  if (h.approvalStatus === HOTEL_STATUS.APPROVED) assertEditableListing(h);
+  throw ApiError.conflict('Property change requests are no longer available. Use Request a correction in support.', 'PROPERTY_CHANGE_REQUEST_RETIRED');
 });
 
 export const requestHotelImageChange = asyncHandler(async (req, res) => {
-  if (req.user.role === ROLES.VENDOR_STAFF) throw ApiError.forbidden('Only the vendor owner can request property photo changes', 'STAFF_PROPERTY_CHANGE_DENIED');
   const h = await ownedHotel(req, req.valid.params.id);
-  if (h.approvalStatus !== HOTEL_STATUS.APPROVED) throw ApiError.conflict('Photo change requests are only available for approved properties', 'INVALID_STATE');
-  if (h.changeRequests.some((request) => request.status === 'pending')) {
-    throw ApiError.conflict('There is already a property change request awaiting review', 'CHANGE_REQUEST_PENDING');
+  if (h.approvalStatus !== HOTEL_STATUS.APPROVED) {
+    assertEditableListing(h);
+    throw ApiError.conflict('Use the direct photo upload action for draft or rejected properties', 'INVALID_STATE');
+  }
+  if (req.user.role === ROLES.VENDOR_STAFF) {
+    throw ApiError.forbidden('Only the vendor owner can submit property photo changes for approval', 'STAFF_PROPERTY_CHANGE_DENIED');
   }
   if (h.images.length + req.files.length > 30) throw ApiError.badRequest('A hotel can have at most 30 images', 'TOO_MANY_IMAGES');
-  const images = [];
-  for (const file of req.files) {
-    const saved = await saveFile({ buffer: file.buffer, mimetype: file.mimetype, originalName: file.originalname, folder: `hotels/${h._id}/change-requests`, visibility: 'public' });
-    images.push({ url: saved.url, publicId: saved.publicId, storage: saved.storage, alt: h.hotelName, isPrimary: false, order: h.images.length + images.length });
+  if (h.changeRequests.some((request) => request.status === 'pending')) {
+    throw ApiError.conflict('There is already a change request awaiting review', 'CHANGE_REQUEST_PENDING');
   }
-  const request = h.changeRequests.create({
+  const images = [];
+  try {
+    for (const file of req.files) {
+      const saved = await saveFile({ buffer: file.buffer, mimetype: file.mimetype, originalName: file.originalname, folder: `hotels/${h._id}`, visibility: 'public' });
+      images.push({ url: saved.url, publicId: saved.publicId, storage: saved.storage, alt: h.hotelName, category: 'other', isPrimary: false, order: h.images.length + images.length });
+    }
+  } catch (error) {
+    for (const image of images) {
+      if (image.publicId) await deleteFile({ storage: image.storage, publicId: image.publicId });
+    }
+    throw error;
+  }
+  const changeRequest = await createVendorChangeRequest(req, h, {
+    entityType: 'property',
+    operation: 'add_photos',
     changes: { images },
+    oldValue: { images: [] },
+    newValue: { images },
+  });
+  return created(res, { status: 'pending', changeRequest });
+});
+
+export async function createVendorChangeRequest(req, hotel, details) {
+  if (req.user.role === ROLES.VENDOR_STAFF) {
+    throw ApiError.forbidden('Only the vendor owner can submit changes for admin approval', 'STAFF_PROPERTY_CHANGE_DENIED');
+  }
+  if (hotel.approvalStatus !== HOTEL_STATUS.APPROVED) {
+    throw ApiError.conflict('Change requests are only available for approved properties', 'INVALID_STATE');
+  }
+  if (hotel.changeRequests.some((request) => request.status === 'pending')) {
+    throw ApiError.conflict('There is already a change request awaiting review', 'CHANGE_REQUEST_PENDING');
+  }
+  const request = hotel.changeRequests.create({
+    ...details,
     submittedAt: new Date(),
     submittedBy: req.user._id,
   });
-  h.changeRequests.push(request);
-  await h.save();
-  await notifyAdmins({ type: 'hotel_change_requested', title: 'Property photos awaiting review', message: `${h.hotelName} submitted new photos for approval`, data: { hotelId: h._id } });
-  await audit(req, { action: 'hotel.image_change_request', entityType: 'Hotel', entityId: h._id, summary: 'Vendor submitted photos for admin approval', meta: { imageCount: images.length } });
-  created(res, { status: 'pending', changeRequest: request });
+  hotel.changeRequests.push(request);
+  await hotel.save();
+  await notifyAdmins({
+    type: 'hotel_change_requested',
+    title: 'Vendor changes awaiting review',
+    message: `${hotel.hotelName} submitted ${details.entityType || 'property'} changes for review`,
+    data: { hotelId: hotel._id, requestId: request._id, entityType: details.entityType || 'property' },
+  });
+  await audit(req, {
+    action: 'hotel.change_request',
+    entityType: 'Hotel',
+    entityId: hotel._id,
+    summary: 'Vendor submitted changes for approval',
+    meta: { entityType: details.entityType, operation: details.operation, roomId: details.roomId },
+  });
+  return request;
+}
+
+export const withdrawChangeRequest = asyncHandler(async (req, res) => {
+  if (req.user.role === ROLES.VENDOR_STAFF) {
+    throw ApiError.forbidden('Only the vendor owner can withdraw property change requests', 'STAFF_PROPERTY_CHANGE_DENIED');
+  }
+  const hotel = await ownedHotel(req, req.valid.params.id);
+  const request = hotel.changeRequests.id(req.valid.params.requestId);
+  if (!request) throw ApiError.notFound('Change request not found', 'CHANGE_REQUEST_NOT_FOUND');
+  if (request.status !== 'pending') throw ApiError.conflict('Only pending change requests can be withdrawn', 'INVALID_STATE');
+  request.status = 'withdrawn';
+  await hotel.save();
+  for (const image of request.changes?.images || []) {
+    if (image.publicId) await deleteFile({ storage: image.storage, publicId: image.publicId });
+  }
+  await audit(req, {
+    action: 'hotel.change_request.withdraw',
+    entityType: 'Hotel',
+    entityId: hotel._id,
+    summary: 'Vendor withdrew a pending change request',
+    meta: { requestId: request._id, entityType: request.entityType, operation: request.operation },
+  });
+  ok(res, { hotelId: hotel._id, requestId: request._id, status: request.status });
 });
 
 export const resubmitPrivacyPolicy = asyncHandler(async (req, res) => {
-  if (req.user.role === ROLES.VENDOR_STAFF) throw ApiError.forbidden('Only the vendor owner can resubmit a Privacy Policy', 'STAFF_PROPERTY_CHANGE_DENIED');
-  const h = await ownedHotel(req, req.valid.params.id);
-  const latestPolicy = h.privacyPolicyVersions[h.privacyPolicyVersions.length - 1];
-  if (h.approvalStatus !== HOTEL_STATUS.PENDING || latestPolicy?.status !== 'rejected' || latestPolicy.changeRequestId) {
-    throw ApiError.conflict('Only a rejected initial Privacy Policy for a property under review can be resubmitted here', 'INVALID_STATE');
-  }
-  const version = h.privacyPolicyVersions.reduce((max, entry) => Math.max(max, entry.version), 0) + 1;
-  h.privacyPolicyVersions.push({ version, content: req.valid.body.content, status: 'pending', submittedAt: new Date(), submittedBy: req.user._id });
-  await h.save();
-  await notifyAdmins({ type: 'hotel_privacy_policy_resubmitted', title: 'Hotel Privacy Policy resubmitted', message: `${h.hotelName} resubmitted its Privacy Policy`, data: { hotelId: h._id, version } });
-  await audit(req, { action: 'hotel.privacy_policy.resubmit', entityType: 'Hotel', entityId: h._id, summary: `Submitted Privacy Policy version ${version}` });
-  ok(res, { hotelId: h._id, version, status: 'pending' });
+  throw ApiError.conflict('Hotel-specific Privacy Policy submissions are no longer supported', 'PRIVACY_POLICY_RETIRED');
 });
 
 export const setActive = asyncHandler(async (req, res) => {
   const h = await ownedHotel(req, req.valid.params.id);
+  assertEditableListing(h);
   h.isActive = req.valid.body.active;
   await h.save();
   ok(res, { id: h._id, isActive: h.isActive });
@@ -247,9 +330,20 @@ export const uploadImages = asyncHandler(async (req, res) => {
 
 export const deleteImage = asyncHandler(async (req, res) => {
   const h = await ownedHotel(req, req.valid.params.id);
-  assertEditableListing(h);
   const img = h.images.id(req.valid.params.imageId);
   if (!img) throw ApiError.notFound('Image not found');
+  if (h.approvalStatus === HOTEL_STATUS.APPROVED) {
+    if (h.images.length <= 3) throw ApiError.conflict('At least 3 photos must remain on a submitted property', 'MINIMUM_PROPERTY_PHOTOS');
+    const changeRequest = await createVendorChangeRequest(req, h, {
+      entityType: 'property',
+      operation: 'remove_photo',
+      changes: { removeImageId: String(img._id) },
+      oldValue: { images: [img.toObject()] },
+      newValue: { images: [] },
+    });
+    return created(res, { status: 'pending', changeRequest });
+  }
+  assertEditableListing(h);
   await deleteFile({ storage: img.storage, publicId: img.publicId });
   const wasPrimary = img.isPrimary; img.deleteOne();
   if (wasPrimary && h.images.length) h.images[0].isPrimary = true;
@@ -260,8 +354,13 @@ export const deleteImage = asyncHandler(async (req, res) => {
 export const arrangeImages = asyncHandler(async (req, res) => {
   const h = await ownedHotel(req, req.valid.params.id);
   assertEditableListing(h);
-  const { order, primaryImageId, categories } = req.valid.body;
+  const { order, primaryImageId, categories, altText } = req.valid.body;
   for (const [id, category] of Object.entries(categories || {})) { const im = h.images.id(id); if (im) im.category = category; }
+  for (const [id, alt] of Object.entries(altText || {})) {
+    const image = h.images.id(id);
+    if (!image) throw ApiError.notFound('Image not found');
+    image.alt = alt;
+  }
   if (order) order.forEach((id, i) => { const im = h.images.id(id); if (im) im.order = i; });
   if (primaryImageId) { if (!h.images.id(primaryImageId)) throw ApiError.notFound('Image not found'); h.images.forEach((im) => { im.isPrimary = String(im._id) === primaryImageId; }); }
   h.images.sort((a, b) => a.order - b.order);
@@ -278,21 +377,7 @@ export const submitForApproval = asyncHandler(async (req, res) => {
   if (!(await Room.exists({ hotelId: h._id, active: true, deletedAt: null }))) missing.push('at least one active room type');
   if (typeof h.latitude !== 'number' || typeof h.longitude !== 'number') missing.push('map location (latitude/longitude)');
   if (!h.postalCode?.trim()) missing.push('PIN code');
-  const latestPolicy = h.privacyPolicyVersions[h.privacyPolicyVersions.length - 1];
-  const hasPolicyForSubmission = Boolean(
-    (h.privacyPolicyDraft && h.privacyPolicyDraft.trim().length >= 20)
-    || latestPolicy?.status === 'pending'
-    || h.privacyPolicy?.content,
-  );
-  if (!hasPolicyForSubmission) missing.push('hotel Privacy Policy (min 20 characters)');
   if (missing.length) throw ApiError.unprocessable('Complete your listing before submitting', 'LISTING_INCOMPLETE', { missing });
-  const approvedPolicyUnchanged = h.privacyPolicy?.content && h.privacyPolicyDraft === h.privacyPolicy.content;
-  if (h.privacyPolicyDraft && !approvedPolicyUnchanged
-    && (!latestPolicy || latestPolicy.status !== 'pending' || latestPolicy.content !== h.privacyPolicyDraft)) {
-    const version = h.privacyPolicyVersions.reduce((max, entry) => Math.max(max, entry.version), 0) + 1;
-    h.privacyPolicyVersions.push({ version, content: h.privacyPolicyDraft, status: 'pending', submittedAt: new Date(), submittedBy: req.user._id });
-  }
-  h.privacyPolicyDraft = undefined;
   h.approvalStatus = HOTEL_STATUS.PENDING; h.submittedAt = new Date(); h.rejectionReason = undefined;
   h.approvalHistory.push({ status: HOTEL_STATUS.PENDING, actor: req.user._id });
   await h.save();
@@ -304,10 +389,23 @@ export const submitForApproval = asyncHandler(async (req, res) => {
 // ---------------------------- rooms ----------------------------
 export const createRoom = asyncHandler(async (req, res) => {
   const h = await ownedHotel(req, req.valid.params.hotelId);
-  assertEditableListing(h);
   const b = req.valid.body;
+  const settings = await getSettings();
+  assertMinimumRoomPrice(b.basePrice, settings);
+  assertCompareAtPrice(b.compareAtPrice, b.basePrice);
   await assertRefs({ amenities: b.amenities });
   const { cancellationPolicy, ...rest } = b;
+  if (h.approvalStatus === HOTEL_STATUS.APPROVED) {
+    const newValue = { ...rest, ...(cancellationPolicy ? { cancellationPolicy: normalizePolicy(cancellationPolicy) } : {}) };
+    const request = await createVendorChangeRequest(req, h, {
+      entityType: 'room',
+      operation: 'create',
+      newValue,
+      changes: newValue,
+    });
+    return created(res, { status: 'pending', changeRequest: request });
+  }
+  assertEditableListing(h);
   const room = await Room.create({ ...rest, hotelId: h._id, vendorId: req.vendor._id, ...(cancellationPolicy ? { cancellationPolicy: normalizePolicy(cancellationPolicy) } : {}) });
   await ensureInventory(room);
   await refreshStartingPrice(h._id);
@@ -324,27 +422,130 @@ export const updateRoom = asyncHandler(async (req, res) => {
   const room = await ownedRoom(req, req.valid.params.id);
   const { syncInventory, cancellationPolicy, ...b } = req.valid.body;
   const hotel = await ownedHotel(req, room.hotelId);
-  if (![HOTEL_STATUS.DRAFT, HOTEL_STATUS.REJECTED].includes(hotel.approvalStatus)) {
-    const forbiddenFields = Object.keys(req.valid.body).filter((key) => !DAILY_ROOM_FIELDS.has(key) && key !== 'syncInventory');
-    if (forbiddenFields.length) throw ApiError.forbidden('Approved properties may only update room rates and capacity here', 'ROOM_DETAILS_LOCKED', { fields: forbiddenFields });
+  const settings = await getSettings();
+  const draftEditable = [HOTEL_STATUS.DRAFT, HOTEL_STATUS.REJECTED].includes(hotel.approvalStatus);
+  const approved = hotel.approvalStatus === HOTEL_STATUS.APPROVED;
+  if (!draftEditable && !approved) throw ApiError.conflict('This property is not editable while it is under review or suspended', 'PROPERTY_LOCKED');
+  const requestedBasePrice = b.basePrice ?? room.basePrice;
+  const requestedCompareAtPrice = b.compareAtPrice ?? room.compareAtPrice;
+  if (b.basePrice !== undefined) assertMinimumRoomPrice(b.basePrice, settings);
+  assertCompareAtPrice(requestedCompareAtPrice, requestedBasePrice);
+  const approvalFields = [
+    ...Object.keys(b).filter((key) => !DAILY_ROOM_FIELDS.has(key)),
+    ...(cancellationPolicy !== undefined ? ['cancellationPolicy'] : []),
+  ];
+  if (approved && approvalFields.length) {
+    if (Object.keys(b).some((key) => DAILY_ROOM_FIELDS.has(key))) {
+      throw ApiError.badRequest('Submit room detail changes separately from live rate and capacity updates', 'MIXED_ROOM_UPDATE');
+    }
+    await assertRefs({ amenities: b.amenities });
+    const oldValue = Object.fromEntries(approvalFields.map((key) => [key, room[key]?.toObject?.() || room[key]]));
+    const newValue = { ...b, ...(cancellationPolicy ? { cancellationPolicy: normalizePolicy(cancellationPolicy) } : {}) };
+    const request = await createVendorChangeRequest(req, hotel, {
+      entityType: 'room',
+      operation: 'update',
+      roomId: room._id,
+      changes: newValue,
+      oldValue,
+      newValue,
+    });
+    return created(res, { status: 'pending', room, changeRequest: request });
   }
+
+  const requestedRates = {};
+  if (approved && b.basePrice !== undefined && exceedsPriceChangeLimit(room.basePrice, b.basePrice, settings)) {
+    requestedRates.basePrice = b.basePrice;
+  }
+  if (approved && b.extraGuestPrice !== undefined && exceedsPriceChangeLimit(room.extraGuestPrice || 0, b.extraGuestPrice, settings)) {
+    requestedRates.extraGuestPrice = b.extraGuestPrice;
+  }
+  const syncDates = syncInventory
+    ? eachDay(todayIST(), addDays(todayIST(), settings.inventoryHorizonDays))
+    : [];
+  let currentRows = [];
+  if (syncDates.length && (b.basePrice !== undefined || b.extraGuestPrice !== undefined || b.totalRooms !== undefined)) {
+      await ensureInventory(room, { from: syncDates[0], to: syncDates.at(-1) });
+  }
+  if (approved && syncDates.length && (b.basePrice !== undefined || b.extraGuestPrice !== undefined)) {
+      currentRows = await RoomInventory.find({ roomId: room._id, date: { $in: syncDates } })
+        .select('date price extraGuestPrice')
+        .lean();
+      for (const row of currentRows) {
+        if (b.basePrice !== undefined && exceedsPriceChangeLimit(row.price, b.basePrice, settings)) requestedRates.basePrice = b.basePrice;
+        if (b.extraGuestPrice !== undefined && exceedsPriceChangeLimit(row.extraGuestPrice || 0, b.extraGuestPrice, settings)) {
+          requestedRates.extraGuestPrice = b.extraGuestPrice;
+        }
+      }
+  }
+  if (approved && Object.keys(requestedRates).length && hotel.changeRequests.some((request) => request.status === 'pending')) {
+    throw ApiError.conflict('There is already a change request awaiting review', 'CHANGE_REQUEST_PENDING');
+  }
+  const directChanges = { ...b };
+  for (const key of Object.keys(requestedRates)) delete directChanges[key];
+  const syncPatch = {
+    ...(directChanges.totalRooms !== undefined && { totalRooms: directChanges.totalRooms }),
+    ...(directChanges.basePrice !== undefined && { price: directChanges.basePrice }),
+    ...(directChanges.extraGuestPrice !== undefined && { extraGuestPrice: directChanges.extraGuestPrice }),
+  };
+  const shouldSyncInventory = syncInventory && Object.keys(syncPatch).length > 0;
   await assertRefs({ amenities: b.amenities });
-  Object.assign(room, b);
+  Object.assign(room, directChanges);
   if (cancellationPolicy) room.cancellationPolicy = normalizePolicy(cancellationPolicy);
-  await room.save();
+  if (Object.keys(directChanges).length || cancellationPolicy) await room.save();
   let sync;
-  if (syncInventory && (b.totalRooms !== undefined || b.basePrice !== undefined || b.extraGuestPrice !== undefined)) {
-    const s = await getSettings();
-    const dates = eachDay(todayIST(), addDays(todayIST(), s.inventoryHorizonDays));
-    sync = await updateDates(room, dates, { ...(b.totalRooms !== undefined && { totalRooms: b.totalRooms }), ...(b.basePrice !== undefined && { price: b.basePrice }), ...(b.extraGuestPrice !== undefined && { extraGuestPrice: b.extraGuestPrice }) });
+  if (shouldSyncInventory) {
+    sync = await updateDates(room, syncDates, syncPatch);
+  }
+  let changeRequest;
+  if (approved && Object.keys(requestedRates).length) {
+    const oldValue = Object.fromEntries(Object.keys(requestedRates).map((key) => [key, room[key]]));
+    const oldInventoryRates = currentRows.map((row) => ({ date: row.date.toISOString().slice(0, 10), price: row.price, extraGuestPrice: row.extraGuestPrice }));
+    if (oldInventoryRates.length) oldValue.inventoryRates = oldInventoryRates;
+    const newValue = {
+      ...requestedRates,
+      ...(syncInventory ? {
+        syncInventory: true,
+        inventoryRates: oldInventoryRates.map((row) => ({
+          ...row,
+          ...(requestedRates.basePrice !== undefined ? { price: requestedRates.basePrice } : {}),
+          ...(requestedRates.extraGuestPrice !== undefined ? { extraGuestPrice: requestedRates.extraGuestPrice } : {}),
+        })),
+      } : {}),
+    };
+    changeRequest = await createVendorChangeRequest(req, hotel, {
+      entityType: syncInventory ? 'inventory' : 'room',
+      operation: syncInventory ? 'rate_update' : 'update',
+      roomId: room._id,
+      changes: syncInventory
+        ? {
+          dates: syncDates.map((date) => date.toISOString().slice(0, 10)),
+          patch: Object.fromEntries(Object.entries(requestedRates).map(([key, value]) => [key === 'basePrice' ? 'price' : key, value])),
+          roomRates: requestedRates,
+        }
+        : requestedRates,
+      oldValue,
+      newValue,
+    });
   }
   await refreshStartingPrice(room.hotelId);
+  if (changeRequest) return created(res, { status: 'pending', room, changeRequest, inventorySync: sync && { updated: sync.updated, rejectedCount: sync.rejected.length } });
   ok(res, { room, inventorySync: sync && { updated: sync.updated, rejectedCount: sync.rejected.length } });
 });
 
 export const deleteRoom = asyncHandler(async (req, res) => {
   const room = await ownedRoom(req, req.valid.params.id);
   const hotel = await ownedHotel(req, room.hotelId);
+  if (hotel.approvalStatus === HOTEL_STATUS.APPROVED) {
+    const request = await createVendorChangeRequest(req, hotel, {
+      entityType: 'room',
+      operation: 'remove',
+      roomId: room._id,
+      oldValue: room.toObject(),
+      newValue: null,
+      changes: {},
+    });
+    return created(res, { status: 'pending', changeRequest: request });
+  }
   assertEditableListing(hotel);
   room.active = false; room.deletedAt = new Date(); await room.save();
   await RoomInventory.updateMany({ roomId: room._id, date: { $gte: todayIST() } }, { $set: { status: 'closed' } }); // stop-sell; existing bookings untouched
@@ -355,21 +556,53 @@ export const deleteRoom = asyncHandler(async (req, res) => {
 export const uploadRoomImages = asyncHandler(async (req, res) => {
   const room = await ownedRoom(req, req.valid.params.id);
   const hotel = await ownedHotel(req, room.hotelId);
-  assertEditableListing(hotel);
   if (room.images.length + req.files.length > 15) throw ApiError.badRequest('A room can have at most 15 images', 'TOO_MANY_IMAGES');
+  if (hotel.approvalStatus === HOTEL_STATUS.APPROVED && req.user.role === ROLES.VENDOR_STAFF) {
+    throw ApiError.forbidden('Only the vendor owner can request room photo changes', 'STAFF_PROPERTY_CHANGE_DENIED');
+  }
+  if (hotel.approvalStatus !== HOTEL_STATUS.APPROVED) assertEditableListing(hotel);
+  if (hotel.approvalStatus === HOTEL_STATUS.APPROVED && hotel.changeRequests.some((request) => request.status === 'pending')) {
+    throw ApiError.conflict('There is already a change request awaiting review', 'CHANGE_REQUEST_PENDING');
+  }
+  const images = [];
   for (const f of req.files) {
     const s = await saveFile({ buffer: f.buffer, mimetype: f.mimetype, originalName: f.originalname, folder: `rooms/${room._id}`, visibility: 'public' });
-    room.images.push({ url: s.url, publicId: s.publicId, storage: s.storage, alt: room.roomName, order: room.images.length });
+    images.push({ url: s.url, publicId: s.publicId, storage: s.storage, alt: room.roomName, order: room.images.length + images.length });
   }
+  if (hotel.approvalStatus === HOTEL_STATUS.APPROVED) {
+    const request = await createVendorChangeRequest(req, hotel, {
+      entityType: 'room',
+      operation: 'add_photos',
+      roomId: room._id,
+      changes: { images },
+      oldValue: room.toObject().images,
+      newValue: [...room.toObject().images, ...images],
+    });
+    return created(res, { status: 'pending', changeRequest: request });
+  }
+  images.forEach((image) => room.images.push(image));
   await room.save();
   created(res, room.images);
 });
 export const deleteRoomImage = asyncHandler(async (req, res) => {
   const room = await ownedRoom(req, req.valid.params.id);
   const hotel = await ownedHotel(req, room.hotelId);
-  assertEditableListing(hotel);
   const img = room.images.id(req.valid.params.imageId);
   if (!img) throw ApiError.notFound('Image not found');
+  if (hotel.approvalStatus === HOTEL_STATUS.APPROVED) {
+    const oldValue = room.images.map((image) => image.toObject());
+    const newValue = oldValue.filter((image) => String(image._id) !== String(img._id));
+    const request = await createVendorChangeRequest(req, hotel, {
+      entityType: 'room',
+      operation: 'remove_photo',
+      roomId: room._id,
+      changes: { imageId: String(img._id) },
+      oldValue,
+      newValue,
+    });
+    return created(res, { status: 'pending', changeRequest: request });
+  }
+  assertEditableListing(hotel);
   await deleteFile({ storage: img.storage, publicId: img.publicId });
   img.deleteOne(); await room.save();
   ok(res, room.images);

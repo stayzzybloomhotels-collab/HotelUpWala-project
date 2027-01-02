@@ -35,6 +35,7 @@ export default function ReviewsPage() {
       title={feedbackView ? 'Guest Feedback' : 'Guest reviews'}
       description="Read what guests share about their stay and respond thoughtfully."
     />
+    <p style={{ margin: '0 0 12px', color: '#758396', fontSize: 11 }}>Guest ratings and review text are fixed; you can add or update your reply.</p>
     {state.loading ? <Loading message="Loading guest reviews…" /> : state.error ? <ErrorBox message={state.error} onRetry={state.reload} /> :
       <Card><Table columns={columns} rows={rows} empty={{ icon: Star, title: 'No guest reviews yet', description: 'Reviews will show up here once guests share feedback about your properties.' }} />
         {(meta.totalPages > 1 || page > 1) && <div className="v-pagination"><span>Page {meta.page || page}{meta.totalPages ? ` of ${meta.totalPages}` : ''}</span><div><button disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>Previous</button><button disabled={meta.totalPages ? page >= meta.totalPages : rows.length < pageSize} onClick={() => setPage((v) => v + 1)}>Next</button></div></div>}

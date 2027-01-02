@@ -1,25 +1,26 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Building2, ImagePlus, Pencil, Send, Star, Trash2 } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Building2, ImagePlus, Send, Star, Trash2 } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { vendorService } from "../../services/vendorService.js";
+import { engagementService } from "../../services/engagementService.js";
 import { extractError, resolveMediaUrl } from "../../utils/format.js";
-import { Card, CardBody, ErrorBox, Loading, PageHeader, Status, useRemote } from "../components/shared.jsx";
+import { Card, CardBody, ErrorBox, Field, Loading, PageHeader, recordId, Status, useRemote } from "../components/shared.jsx";
 import { Detail } from "../components/PropertyDetail.jsx";
 import { hotelFrom } from "../utils/hotelResponse.js";
 
 export function PropertyDetailPage() {
   const { hotelId } = useParams();
+  const navigate = useNavigate();
   const state = useRemote(() => vendorService.getHotel(hotelId), [hotelId]);
   const [busy, setBusy] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionMessage, setCorrectionMessage] = useState('');
   const hotel = hotelFrom(state.data);
   const rooms = state.data?.rooms || [];
   const listingEditable = ['draft', 'rejected'].includes(hotel.approvalStatus);
-  const latestPolicy = hotel.privacyPolicyVersions?.[hotel.privacyPolicyVersions.length - 1];
-  const policySubmitted = Boolean(hotel.privacyPolicy?.content || latestPolicy);
-  const pendingChangeRequest = hotel.changeRequests?.some((request) => request.status === 'pending');
-  const policyNeedsCorrection = hotel.approvalStatus === 'pending' && latestPolicy?.status === 'rejected' && !latestPolicy.changeRequestId;
+  const canEditImages = listingEditable;
 
   const submit = async () => {
     setBusy(true);
@@ -40,16 +41,10 @@ export function PropertyDetailPage() {
     setBusy(true);
     setUploadPct(0);
     try {
-      if (hotel.approvalStatus === 'approved') {
-        await vendorService.requestHotelImageChange(hotelId, files, (e) => {
-          if (e.total) setUploadPct(Math.round((e.loaded * 100) / e.total));
-        });
-      } else {
-        await vendorService.uploadHotelImages(hotelId, files, (e) => {
-          if (e.total) setUploadPct(Math.round((e.loaded * 100) / e.total));
-        });
-      }
-      toast.success(hotel.approvalStatus === 'approved' ? 'Photos submitted for admin review.' : 'Property images uploaded.');
+      await vendorService.uploadHotelImages(hotelId, files, (e) => {
+        if (e.total) setUploadPct(Math.round((e.loaded * 100) / e.total));
+      });
+      toast.success('Property images uploaded.');
       state.reload();
     } catch (error) {
       toast.error(extractError(error));
@@ -88,8 +83,38 @@ export function PropertyDetailPage() {
     setBusy(true);
     try {
       await vendorService.deleteHotelImage(hotelId, imageId);
-      toast.success('Image removed.');
+      toast.success(hotel.approvalStatus === 'approved' ? 'Photo removal submitted for admin review.' : 'Image removed.');
       state.reload();
+    } catch (error) {
+      toast.error(extractError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const withdrawRequest = async (requestId) => {
+    setBusy(true);
+    try {
+      await vendorService.withdrawHotelChange(hotelId, requestId);
+      toast.success('Change request withdrawn.');
+      state.reload();
+    } catch (error) { toast.error(extractError(error)); }
+    finally { setBusy(false); }
+  };
+  const submitCorrection = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const ticket = await engagementService.createTicket('vendor', {
+        subject: `Property correction: ${hotel.hotelName}`.slice(0, 150),
+        message: correctionMessage.trim(),
+        category: 'property',
+        hotelId,
+      });
+      toast.success('Correction request sent to support.');
+      setCorrectionOpen(false);
+      setCorrectionMessage('');
+      const ticketId = recordId(ticket);
+      if (ticketId) navigate(`/vendor/support/${ticketId}`);
     } catch (error) {
       toast.error(extractError(error));
     } finally {
@@ -106,7 +131,6 @@ export function PropertyDetailPage() {
     { ok: images.length >= 3, label: `Photos (${images.length}/3 minimum)` },
     { ok: rooms.some((r) => r.active !== false), label: `Active room types (${rooms.length})` },
     { ok: typeof hotel.latitude === 'number', label: 'Map coordinates (latitude/longitude)' },
-    { ok: policySubmitted, label: 'Hotel Privacy Policy submitted' },
   ];
 
   return (
@@ -123,19 +147,10 @@ export function PropertyDetailPage() {
           <>
             {listingEditable && (
               <Link className="v-btn secondary" to={`/vendor/properties/${hotelId}/edit`}>
-                <Pencil size={14} /> Edit details
+                Edit details
               </Link>
             )}
-            {hotel.approvalStatus === 'approved' && !pendingChangeRequest && (
-              <Link className="v-btn secondary" to={`/vendor/properties/${hotelId}/edit`}>
-                <Pencil size={14} /> Request changes
-              </Link>
-            )}
-            {policyNeedsCorrection && (
-              <Link className="v-btn secondary" to={`/vendor/properties/${hotelId}/edit`}>
-                <Pencil size={14} /> Correct Privacy Policy
-              </Link>
-            )}
+            <button type="button" className="v-btn secondary" onClick={() => setCorrectionOpen((open) => !open)}>Request a correction</button>
             <Link className="v-btn secondary" to={`/vendor/properties/${hotelId}/rooms`}>
               Manage rooms <ArrowRight size={14} />
             </Link>
@@ -147,6 +162,17 @@ export function PropertyDetailPage() {
           </>
         }
       />
+      {correctionOpen && <Card title={`Request a correction for ${hotel.hotelName}`} style={{ marginBottom: 16 }}>
+        <CardBody>
+          <form onSubmit={submitCorrection}>
+            <Field label="What needs correction?" value={correctionMessage} onChange={setCorrectionMessage} rows={4} minLength={10} maxLength={3000} required placeholder="Describe the property information that needs review." />
+            <div className="v-form-actions">
+              <button type="button" className="v-btn secondary" onClick={() => setCorrectionOpen(false)}>Cancel</button>
+              <button className="v-btn" disabled={busy}>{busy ? 'Sending…' : 'Send to support'}</button>
+            </div>
+          </form>
+        </CardBody>
+      </Card>}
       <div className="v-grid-two">
         <Card title="Listing overview">
           <CardBody>
@@ -190,16 +216,6 @@ export function PropertyDetailPage() {
               </CardBody>
             </Card>
           )}
-          <Card title="Hotel Privacy Policy">
-            <CardBody>
-              <Detail label="Approved version" value={hotel.privacyPolicy?.version ? `Version ${hotel.privacyPolicy.version}` : 'No approved version'} />
-              <Detail label="Latest submission" value={latestPolicy?.status || (hotel.privacyPolicy?.content ? 'approved' : 'Not submitted')} />
-              {latestPolicy?.rejectionReason && <div className="v-alert error">{latestPolicy.rejectionReason}</div>}
-              {hotel.changeRequests?.filter((request) => request.status === 'pending').map((request) => (
-                <div key={request._id} className="v-alert">Property changes submitted for admin review on {new Date(request.submittedAt).toLocaleDateString('en-IN')}.</div>
-              ))}
-            </CardBody>
-          </Card>
         </div>
       </div>
 
@@ -207,9 +223,9 @@ export function PropertyDetailPage() {
         title={`Property gallery (${images.length} photos)`}
         style={{ marginTop: 16 }}
         action={
-          listingEditable || (hotel.approvalStatus === 'approved' && !pendingChangeRequest)
+          canEditImages
             ? <label className="v-btn secondary small" style={{ cursor: 'pointer' }}>
-              <ImagePlus size={14} /> {uploadPct ? `Uploading ${uploadPct}%` : hotel.approvalStatus === 'approved' ? 'Request photo changes' : 'Upload photos'}
+              <ImagePlus size={14} /> {uploadPct ? `Uploading ${uploadPct}%` : 'Upload photos'}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -219,7 +235,7 @@ export function PropertyDetailPage() {
                 disabled={busy}
               />
             </label>
-            : <span className="text-sm text-slate-500">{pendingChangeRequest ? 'A property change request is awaiting admin review.' : 'Photos are locked while this property is under review.'}</span>
+            : <span className="text-sm text-slate-500">Photos are read-only after submission. Use “Request a correction” if something needs to change.</span>
         }
       >
         <CardBody>
@@ -238,7 +254,7 @@ export function PropertyDetailPage() {
                       alt={img.alt || hotel.hotelName}
                       style={{ width: '100%', height: 120, objectFit: 'cover' }}
                     />
-                    {listingEditable && (
+                    {canEditImages && (
                       <select aria-label="Photo category" value={img.category || ''} onChange={(event) => setCategory(imgId, event.target.value)} style={{ margin: '8px 8px 0', width: 'calc(100% - 16px)', textTransform: 'capitalize' }}>
                         <option value="" disabled>Choose category</option>
                         {['exterior', 'rooms', 'bathroom', 'dining', 'amenities', 'lobby', 'surroundings', 'other'].map((c) => <option key={c} value={c}>{c}</option>)}
@@ -249,7 +265,7 @@ export function PropertyDetailPage() {
                         <span className="v-pill confirmed" style={{ fontSize: 10 }}>
                           <Star size={11} /> Primary
                         </span>
-                      ) : listingEditable ? (
+                      ) : canEditImages ? (
                         <button
                           type="button"
                           className="v-btn secondary small"
@@ -259,7 +275,7 @@ export function PropertyDetailPage() {
                           Set primary
                         </button>
                       ) : <span style={{ fontSize: 10, color: '#728094' }}>Photo</span>}
-                      {listingEditable && <button
+                      {canEditImages && <button
                           type="button"
                           className="v-btn danger small"
                           disabled={busy}
@@ -276,6 +292,17 @@ export function PropertyDetailPage() {
           )}
         </CardBody>
       </Card>
+      {hotel.changeRequests?.length > 0 && <Card title="Change request status" style={{ marginTop: 16 }}>
+        <CardBody>
+          {hotel.changeRequests.map((request) => <div key={request._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, borderBottom: '1px solid #e8edf2', padding: '9px 0', fontSize: 12 }}>
+            <div><b style={{ textTransform: 'capitalize' }}>{[request.entityType || 'property', request.operation || 'update'].join(' · ').replace(/_/g, ' ')}</b> · <Status value={request.status} />
+              {request.rejectionReason && <span style={{ display: 'block', color: '#b42318', marginTop: 3 }}>Reason: {request.rejectionReason}</span>}
+              <span style={{ display: 'block', color: '#758396', marginTop: 3 }}>{request.submittedAt ? new Date(request.submittedAt).toLocaleDateString('en-IN') : ''}</span>
+            </div>
+            {request.status === 'pending' && <button className="v-btn secondary small" onClick={() => withdrawRequest(request._id)} disabled={busy}>Withdraw</button>}
+          </div>)}
+        </CardBody>
+      </Card>}
       {hotel.approvalHistory?.length > 0 && (
         <Card title="Approval history" style={{ marginTop: 16 }}>
           <CardBody>

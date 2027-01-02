@@ -16,6 +16,15 @@ export const vendorService = {
   },
   kycStatus: () => vendorApi.get('/vendor/kyc/status').then((r) => r.data.data),
   saveKycDetails: (payload) => vendorApi.put('/vendor/kyc/details', payload).then((r) => r.data.data),
+  requestBankChange: (payload, proof) => {
+    const fd = new FormData();
+    Object.entries(payload).forEach(([key, value]) => { if (value !== undefined && value !== '') fd.append(key, value); });
+    fd.append('proof', proof);
+    return vendorApi.post('/vendor/bank-change-requests', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data.data);
+  },
+  withdrawBankChange: (id) => vendorApi.delete(`/vendor/bank-change-requests/${id}`).then((r) => r.data.data),
   uploadKycDocument: (type, file, onUploadProgress) => {
     const fd = new FormData();
     fd.append('type', type);
@@ -47,8 +56,10 @@ export const vendorService = {
   getHotel: (id) => vendorApi.get(`/vendor/hotels/${id}`).then((r) => r.data.data),
   createHotel: (payload) => vendorApi.post('/vendor/hotels', payload).then((r) => r.data.data),
   updateHotel: (id, payload) => vendorApi.patch(`/vendor/hotels/${id}`, payload).then((r) => r.data.data),
+  updateFacilitiesRules: (id, payload) =>
+    vendorApi.patch(`/vendor/hotels/${id}/facilities-rules`, payload).then((r) => r.data.data),
   requestHotelChange: (id, changes) => vendorApi.post(`/vendor/hotels/${id}/change-requests`, { changes }).then((r) => r.data.data),
-  resubmitHotelPrivacyPolicy: (id, content) => vendorApi.patch(`/vendor/hotels/${id}/privacy-policy`, { content }).then((r) => r.data.data),
+  withdrawHotelChange: (id, requestId) => vendorApi.delete(`/vendor/hotels/${id}/change-requests/${requestId}`).then((r) => r.data.data),
   setHotelActive: (id, active) =>
     vendorApi.patch(`/vendor/hotels/${id}/active`, { active }).then((r) => r.data.data),
   deleteHotel: (id) => vendorApi.delete(`/vendor/hotels/${id}`).then((r) => r.data.data),

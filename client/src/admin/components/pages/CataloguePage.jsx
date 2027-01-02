@@ -51,7 +51,7 @@ export function CataloguePage() {
     amenities: {
       title: 'Amenities',
       service: adminService.amenities,
-      columns: [{ key: 'name', label: 'Name' }, { key: 'icon', label: 'Icon' }, { key: 'group', label: 'Group' }, { key: 'active', label: 'Active' }],
+      columns: [{ key: 'name', label: 'Name' }, { key: 'type', label: 'Type' }, { key: 'icon', label: 'Icon' }, { key: 'group', label: 'Applies to' }, { key: 'active', label: 'Active' }],
     },
     cities: {
       title: 'Cities',
@@ -103,6 +103,7 @@ export function CataloguePage() {
     ],
     amenities: [
       { name: 'name', label: 'Amenity name' }, { name: 'icon', label: 'Icon name', required: false },
+      { name: 'type', label: 'Amenity type (e.g. Food, Parking, Room)', required: false },
       { name: 'group', label: 'Applies to', type: 'select', required: false, options: [{ value: 'hotel', label: 'Hotel' }, { value: 'room', label: 'Room' }, { value: 'both', label: 'Both' }] },
     ],
     cities: [

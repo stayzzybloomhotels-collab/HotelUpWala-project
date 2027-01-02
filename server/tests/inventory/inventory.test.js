@@ -77,10 +77,10 @@ describe('Vendor inventory management: calendar, bulk update, date-wise prices, 
     const cal = await api().get(`/api/v1/vendor/rooms/${room._id}/calendar?from=${futureDate(1)}&to=${futureDate(7)}`).set(auth);
     expect(cal.status).toBe(200); expect(cal.body.data.length).toBe(7); expect(cal.body.data[0]).toMatchObject({ totalRooms: 5, availableRooms: 5, price: 4000, status: 'open' });
 
-    const price = await api().put(`/api/v1/vendor/rooms/${room._id}/inventory`).set(auth).send({ from: futureDate(1), to: futureDate(14), weekdays: [5, 6], price: 6500 });
+    const price = await api().put(`/api/v1/vendor/rooms/${room._id}/inventory`).set(auth).send({ from: futureDate(1), to: futureDate(14), weekdays: [5, 6], price: 5000 });
     expect(price.status).toBe(200);
     const rows = (await api().get(`/api/v1/vendor/rooms/${room._id}/calendar?from=${futureDate(1)}&to=${futureDate(14)}`).set(auth)).body.data;
-    for (const r of rows) expect(r.price).toBe([5, 6].includes(new Date(`${r.date}T00:00:00Z`).getUTCDay()) ? 6500 : 4000);
+    for (const r of rows) expect(r.price).toBe([5, 6].includes(new Date(`${r.date}T00:00:00Z`).getUTCDay()) ? 5000 : 4000);
 
     // block 2 rooms for three nights -> available drops, invariant holds
     const blk = await api().post(`/api/v1/vendor/rooms/${room._id}/inventory/block`).set(auth).send({ from: futureDate(20), to: futureDate(22), rooms: 2 });
@@ -117,5 +117,27 @@ describe('Vendor inventory management: calendar, bulk update, date-wise prices, 
     expect((await api().put(`${url}/inventory`).set(bearer(B.token)).send({ from: futureDate(1), to: futureDate(2), price: 1 })).status).toBe(404);
     expect((await api().post(`${url}/inventory/block`).set(bearer(B.token)).send({ from: futureDate(1), to: futureDate(2) })).status).toBe(404);
     expect((await inv(room._id, 1)).price).toBe(5000);
+  });
+  it('rejects below-minimum calendar prices and sends above-threshold changes for review', async () => {
+    const v = await makeVendor();
+    const { hotel, room } = await makeHotel(v.vendor, { basePrice: 5000 });
+    const url = `/api/v1/vendor/rooms/${room._id}/inventory`;
+    const auth = bearer(v.token);
+    const belowMinimum = await api().put(url).set(auth).send({ from: futureDate(10), to: futureDate(10), price: 0 });
+    expect(belowMinimum.status).toBe(400);
+    expect(belowMinimum.body.error.code).toBe('PRICE_BELOW_MINIMUM');
+
+    const largeChange = await api().put(url).set(auth).send({ from: futureDate(10), to: futureDate(10), price: 6501 });
+    expect(largeChange.status).toBe(200);
+    expect(largeChange.body.data.status).toBe('pending');
+    expect((await inv(room._id, 10)).price).toBe(5000);
+    await api()
+      .delete(`/api/v1/vendor/hotels/${hotel._id}/change-requests/${largeChange.body.data.changeRequest._id}`)
+      .set(auth)
+      .expect(200);
+
+    const withinLimit = await api().put(url).set(auth).send({ from: futureDate(10), to: futureDate(10), price: 6500 });
+    expect(withinLimit.status).toBe(200);
+    expect((await inv(room._id, 10)).price).toBe(6500);
   });
 });

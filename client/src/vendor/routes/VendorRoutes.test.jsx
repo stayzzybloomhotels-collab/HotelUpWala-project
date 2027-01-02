@@ -23,6 +23,9 @@ describe('vendor portal routes', () => {
     ['/vendor/properties/abc123/edit', 'properties/:hotelId/edit'],
     ['/vendor/properties/abc123', 'properties/:hotelId'],
     ['/vendor/rooms', 'rooms'],
+    ['/vendor/inventory', 'inventory'],
+    ['/vendor/bulk-update', 'bulk-update'],
+    ['/vendor/stop-sell', 'stop-sell'],
     ['/vendor/bookings', 'bookings'],
     ['/vendor/bookings/b1', 'bookings/:bookingId'],
     ['/vendor/upcoming-bookings', 'upcoming-bookings'],
@@ -51,6 +54,12 @@ describe('vendor portal routes', () => {
     const rootRoute = matchedLeaf('/vendor');
     expect(rootRoute?.index).toBe(true);
     expect(rootRoute?.element.props.to).toBe('/vendor/dashboard');
+  });
+
+  it('routes legacy duplicate sections through their redirect routes', () => {
+    expect(matchedLeaf('/vendor/roles-permissions')?.element.type.name).toBe('VendorRedirect');
+    expect(matchedLeaf('/vendor/rooms')?.element.type.name).toBe('VendorRedirect');
+    expect(matchedLeaf('/vendor/inventory')?.element.type.name).toBe('InventoryRoute');
   });
 
   it('returns not found for paths outside the vendor route tree', () => {

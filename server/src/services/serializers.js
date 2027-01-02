@@ -8,7 +8,7 @@ export const customerBookingView = (b) => ({
   ...stayDates(b), nights: b.nights, roomQuantity: b.roomQuantity, adults: b.adults, children: b.children, roomGuests: b.roomGuests, guestDetails: b.guestDetails,
   price: { roomCharges: b.priceSnapshot?.roomCharges, extraGuestCharges: b.priceSnapshot?.extraGuestCharges, subtotal: b.subtotal, discount: b.discount, coupon: b.couponSnapshot?.code, taxes: b.taxes, totalAmount: b.totalAmount, currency: 'INR' },
   cancellationPolicy: b.cancellationPolicySnapshot, cancellation: b.cancellationDetails && { ...b.cancellationDetails, reason: b.cancellationReason }, cancellationRequest: b.cancellationRequest?.status !== 'none' ? b.cancellationRequest : undefined,
-  holdExpiresAt: b.bookingStatus === 'payment_pending' ? b.holdExpiresAt : undefined, invoiceNumber: b.invoice?.number, awaitingHotelConfirmation: b.bookingStatus === 'pending', createdAt: b.createdAt,
+  holdExpiresAt: b.bookingStatus === 'payment_pending' ? b.holdExpiresAt : undefined, invoiceNumber: b.invoice?.number, awaitingHotelConfirmation: b.bookingStatus === 'pending', noShow: b.noShow, createdAt: b.createdAt,
 });
 const showGuest = (b) => ['confirmed', 'pending', 'completed', 'cancelled', 'refund_pending', 'refunded'].includes(b.bookingStatus) && b.paymentStatus !== 'unpaid';
 export const vendorBookingView = (b) => ({

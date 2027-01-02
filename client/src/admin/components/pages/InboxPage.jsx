@@ -53,7 +53,7 @@ export function InboxPage() {
   const cols = type === 'messages'
     ? [{ key: 'name', label: 'From' }, { key: 'email', label: 'Email' }, { key: 'subject', label: 'Subject' }, { key: 'message', label: 'Message' }, { key: 'status', label: 'Status', status: true }, { key: 'createdAt', label: 'Received', date: true }]
     : type === 'tickets'
-      ? [{ key: 'ticketNumber', label: 'Ticket' }, { key: 'subject', label: 'Subject' }, { key: 'userId.name', label: 'Customer' }, { key: 'priority', label: 'Priority' }, { key: 'status', label: 'Status', status: true }, { key: 'createdAt', label: 'Opened', date: true }]
+      ? [{ key: 'ticketNumber', label: 'Ticket' }, { key: 'subject', label: 'Subject' }, { key: 'userId.name', label: 'Customer' }, { key: 'hotelId.hotelName', label: 'Property' }, { key: 'priority', label: 'Priority' }, { key: 'status', label: 'Status', status: true }, { key: 'createdAt', label: 'Opened', date: true }]
       : type === 'newsletter'
         ? [{ key: 'email', label: 'Subscriber email' }, { key: 'createdAt', label: 'Subscribed on', date: true }]
         : [{ key: 'title', label: 'Title' }, { key: 'message', label: 'Message' }, { key: 'recipients', label: 'Recipients' }, { key: 'read', label: 'Read' }, { key: 'sentAt', label: 'Sent at', date: true }];

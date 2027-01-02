@@ -28,7 +28,7 @@ export const cancellationPolicy = z.object({
   rules: z.array(rule).min(1).max(8).optional(), description: z.string().trim().max(500).optional(),
 }).refine((p) => p.type !== 'custom' || (p.rules && p.rules.length), 'Custom policies need at least one rule');
 
-const hotelBase = {
+export const hotelBase = {
   hotelName: z.string().trim().min(2).max(150),
   description: z.string().trim().max(5000).optional(),
   highlights: z.array(z.string().trim().min(1).max(120)).max(10).optional(),
@@ -41,27 +41,32 @@ const hotelBase = {
   starRating: z.coerce.number().int().min(1).max(5),
   amenities: z.array(c.objectId).max(60).optional(), facilities: z.array(z.string().trim().min(1).max(100)).max(40).optional(),
   checkInTime: time.optional(), checkOutTime: time.optional(),
-  policies: z.object({ idRequired: z.boolean(), petsAllowed: z.boolean(), smokingAllowed: z.boolean(), childPolicy: z.string().max(500), extraBedPolicy: z.string().max(500), other: z.array(z.string().max(200)).max(15) }).partial().optional(),
+  policies: z.object({ idRequired: z.boolean(), petsAllowed: z.boolean(), smokingAllowed: z.boolean(), other: z.array(z.string().max(200)).max(15) }).partial().optional(),
   cancellationPolicy: cancellationPolicy.optional(),
   contact: z.object({ phone: z.string().trim().max(20), email: c.email, website: z.string().trim().url().max(200) }).partial().optional(),
   instantBooking: z.boolean().optional(), coupleFriendly: z.boolean().optional(),
 };
 export const createHotel = z.object({
   ...hotelBase,
-  privacyPolicyDraft: z.string().trim().min(20).max(20000).optional(),
 }).strict();
 export const updateHotel = z.object({
   ...hotelBase,
-  privacyPolicyDraft: z.string().trim().min(20).max(20000).optional(),
 }).partial().strict();
+export const hotelFacilitiesRulesUpdate = z.object({
+  amenities: z.array(c.objectId).max(60).optional(),
+  policies: z.object({
+    idRequired: z.boolean().optional(),
+    petsAllowed: z.boolean().optional(),
+    smokingAllowed: z.boolean().optional(),
+    other: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
+  }).strict().optional(),
+}).strict()
+  .refine((body) => Object.keys(body).length > 0, 'At least one field is required')
+  .refine((body) => !body.policies || Object.keys(body.policies).length > 0, 'At least one policy is required');
 export const hotelChangeRequest = z.object({
   changes: z.object({
     ...Object.fromEntries(Object.entries(hotelBase).map(([key, schema]) => [key, schema.optional()])),
-    privacyPolicy: z.string().trim().min(20).max(20000).optional(),
   }).strict().refine((changes) => Object.keys(changes).length > 0, 'At least one change is required'),
-}).strict();
-export const privacyPolicyResubmission = z.object({
-  content: z.string().trim().min(20).max(20000),
 }).strict();
 export const hotelListQuery = c.pageQuery.extend({
   status: z.enum(['draft', 'pending', 'approved', 'rejected', 'suspended']).optional(),
@@ -71,18 +76,30 @@ export const hotelListQuery = c.pageQuery.extend({
 
 export const roomBase = {
   roomName: z.string().trim().min(2).max(120), roomDescription: z.string().trim().max(2000).optional(), bedType: z.string().trim().max(80).optional(),
-  maxAdults: z.coerce.number().int().min(1).max(20), maxChildren: z.coerce.number().int().min(0).max(20).default(0), maxGuests: z.coerce.number().int().min(1).max(30),
+  maxAdults: z.coerce.number().int().min(1).max(20), maxChildren: z.coerce.number().int().min(0).max(20), maxGuests: z.coerce.number().int().min(1).max(30),
   baseOccupancy: z.coerce.number().int().min(1).max(30).optional(), roomSize: z.string().trim().max(40).optional(),
-  totalRooms: z.coerce.number().int().min(1).max(500), basePrice: z.coerce.number().min(0).max(1000000), compareAtPrice: z.coerce.number().min(0).max(1000000).optional(),
+  totalRooms: z.coerce.number().int().min(1).max(500), basePrice: z.coerce.number().min(1).max(1000000), compareAtPrice: z.coerce.number().min(0).max(1000000).optional(),
   extraGuestPrice: z.coerce.number().min(0).max(100000).optional(), amenities: z.array(c.objectId).max(60).optional(),
+  inclusions: z.array(z.string().trim().min(1).max(80)).max(15).optional(),
   mealPlan: z.enum(MEAL_PLANS).optional(), cancellationPolicy: cancellationPolicy.optional(), active: z.boolean().optional(),
 };
-export const createRoom = z.object(roomBase).strict().refine((r) => r.maxGuests >= r.maxAdults, { message: 'maxGuests cannot be lower than maxAdults', path: ['maxGuests'] });
+export const createRoom = z.object({ ...roomBase, maxChildren: roomBase.maxChildren.default(0) }).strict()
+  .refine((r) => r.maxGuests >= r.maxAdults, { message: 'maxGuests cannot be lower than maxAdults', path: ['maxGuests'] })
+  .refine((r) => r.compareAtPrice === undefined || r.compareAtPrice > r.basePrice, {
+    message: 'Compare-at price must be higher than the base price',
+    path: ['compareAtPrice'],
+  });
 export const updateRoom = z.object({ ...Object.fromEntries(Object.entries(roomBase).map(([k, v]) => [k, v.optional()])), syncInventory: z.boolean().optional() }).strict();
 
 export const hotelIdParam = z.object({ hotelId: c.objectId });
 export const idAndImage = z.object({ id: c.objectId, imageId: c.objectId });
-export const imageOrder = z.object({ order: z.array(c.objectId).min(1).max(30).optional(), primaryImageId: c.objectId.optional() });
+export const imageOrder = z.object({
+  order: z.array(c.objectId).min(1).max(30).optional(),
+  primaryImageId: c.objectId.optional(),
+  categories: z.record(c.objectId, z.enum(['exterior', 'rooms', 'bathroom', 'dining', 'amenities', 'lobby', 'surroundings', 'other'])).optional(),
+  altText: z.record(c.objectId, z.string().trim().max(200)).optional(),
+}).strict();
+export const hotelChangeRequestParams = z.object({ id: c.objectId, requestId: c.objectId });
 
 const stayFields = {
   checkIn: c.dateOnly.optional(), checkOut: c.dateOnly.optional(),

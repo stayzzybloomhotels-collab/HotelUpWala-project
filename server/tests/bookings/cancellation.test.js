@@ -72,6 +72,7 @@ describe('Cancellation policy and refund eligibility', () => {
   });
   it('hotel-initiated cancellation refunds 100% INCLUDING the platform fee and reverses vendor earnings', async () => {
     const x = await paid({ policy: 'non_refundable' });
+    expect((await api().post(`/api/v1/vendor/bookings/${x.id}/cancel`).set(bearer(x.v.token)).send({})).status).toBe(400);
     const r = await api().post(`/api/v1/vendor/bookings/${x.id}/cancel`).set(bearer(x.v.token)).send({ reason: 'Overbooked by the hotel' });
     expect(r.status).toBe(200);
     const refund = await M.Refund.findOne({ bookingId: x.id });
@@ -186,5 +187,37 @@ describe('Stay lifecycle: check-in, check-out, no-show, settlement release', () 
     const x = await paid({ days: [10, 11] });
     expect((await api().post(`/api/v1/vendor/bookings/${x.id}/no-show`).set(bearer(x.v.token))).status).toBe(409);
     expect((await api().post(`/api/v1/vendor/bookings/${x.id}/check-in`).set(bearer(x.v.token))).body.error.code).toBe('TOO_EARLY');
+  });
+  it('counts vendor cancellations and flags the vendor for admins at the configured threshold', async () => {
+    const v = await makeVendor();
+    const { hotel, room } = await makeHotel(v.vendor, { totalRooms: 5 });
+    for (let index = 0; index < 3; index += 1) {
+      const c = await makeCustomer();
+      const b = await book(c, stay(hotel, room, { checkIn: futureDate(10), checkOut: futureDate(12) }));
+      await payAndVerify(c, b);
+      const cancelled = await api()
+        .post(`/api/v1/vendor/bookings/${b.body.data.booking.id}/cancel`)
+        .set(bearer(v.token))
+        .send({ reason: 'Operational issue confirmed by hotel staff' });
+      expect(cancelled.status).toBe(200);
+    }
+    const stored = await M.Vendor.findById(v.vendor._id);
+    expect(stored.vendorCancellationCount).toBe(3);
+    expect(stored.vendorCancellationFlaggedAt).toBeInstanceOf(Date);
+  });
+  it('lets the customer dispute a recorded no-show through a support ticket without counting it as a vendor cancellation', async () => {
+    const x = await paid({ hotelExtra: { checkInTime: '00:00' }, days: [0, 1] });
+    const noShow = await api().post(`/api/v1/vendor/bookings/${x.id}/no-show`).set(bearer(x.v.token));
+    expect(noShow.status).toBe(200);
+    expect((await M.Booking.findById(x.id)).noShow).toBe(true);
+    expect((await api().get(`/api/v1/bookings/${x.id}`).set(bearer(x.c.token))).body.data.noShow).toBe(true);
+    expect((await M.Vendor.findById(x.v.vendor._id)).vendorCancellationCount).toBe(0);
+
+    const dispute = await api().post('/api/v1/support/tickets/no-show-dispute').set(bearer(x.c.token)).send({
+      bookingId: x.id,
+      message: 'I arrived at the property but the booking was incorrectly marked as a no-show.',
+    });
+    expect(dispute.status).toBe(201);
+    expect(dispute.body.data).toMatchObject({ bookingId: x.id, category: 'booking', priority: 'high' });
   });
 });

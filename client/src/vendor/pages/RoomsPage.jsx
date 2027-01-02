@@ -7,7 +7,7 @@ import { publicApi } from '../../services/publicService.js';
 import { hotelFrom } from '../utils/hotelResponse.js';
 import { extractError, resolveMediaUrl } from '../../utils/format.js';
 import {
-  Card, CardBody, ErrorBox, Field, Loading, PageHeader, Table, money, oneFrom, recordId, rowsFrom, useRemote,
+  Card, CardBody, ErrorBox, Field, Loading, PageHeader, Status, Table, money, oneFrom, recordId, rowsFrom, useRemote,
 } from '../components/shared.jsx';
 
 const blankRoom = {
@@ -33,11 +33,15 @@ export default function RoomsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(blankRoom);
   const [editingRoom, setEditingRoom] = useState('');
+  const [requestDetails, setRequestDetails] = useState(false);
   const [busy, setBusy] = useState('');
   const propertyState = useRemote(() => vendorService.getHotel(hotelId), [hotelId]);
   const roomsState = useRemote(() => vendorService.listRooms(hotelId), [hotelId]);
   const hotel = oneFrom(propertyState.data) || {};
   const rooms = rowsFrom(roomsState.data);
+  const changeRequests = rowsFrom(hotel.changeRequests);
+  const roomChangeRequests = changeRequests.filter((request) => request.entityType === 'room');
+  const pendingChangeRequest = changeRequests.some((request) => request.status === 'pending');
   const set = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
   const [amenityList, setAmenityList] = useState([]);
   useEffect(() => {
@@ -48,6 +52,7 @@ export default function RoomsPage() {
   // After submission only rates and room count may be edited directly (enforced by the server).
   const status = hotelFrom(propertyState.data)?.approvalStatus;
   const detailsLocked = Boolean(status) && !['draft', 'rejected'].includes(status);
+  const readOnly = Boolean(status) && !['draft', 'rejected', 'approved'].includes(status);
   const toggleAmenity = (id) => setForm((current) => ({
     ...current,
     amenities: current.amenities.includes(id) ? current.amenities.filter((x) => x !== id) : [...current.amenities, id],
@@ -55,6 +60,11 @@ export default function RoomsPage() {
 
   const addRoom = async (event) => {
     event.preventDefault();
+    const inclusions = form.inclusionsText.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    if (inclusions.length > 15 || inclusions.some((inclusion) => inclusion.length > 80)) {
+      toast.error('Room inclusions must be no more than 15 items, with 80 characters each.');
+      return;
+    }
     setBusy('create');
     const payload = {
       roomName: form.roomName.trim(),
@@ -71,22 +81,47 @@ export default function RoomsPage() {
       extraGuestPrice: Number(form.extraGuestPrice || 0),
       mealPlan: form.mealPlan,
       amenities: form.amenities,
-      inclusions: form.inclusionsText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 15),
+      inclusions,
       ...(editingRoom ? { syncInventory: true } : {}),
     };
     try {
       if (editingRoom) {
+        if (detailsLocked && requestDetails) {
+          const detailChanges = {
+            roomName: payload.roomName,
+            roomDescription: payload.roomDescription,
+            bedType: payload.bedType,
+            roomSize: payload.roomSize,
+            maxAdults: payload.maxAdults,
+            maxChildren: payload.maxChildren,
+            maxGuests: payload.maxGuests,
+            baseOccupancy: payload.baseOccupancy,
+            mealPlan: payload.mealPlan,
+            amenities: payload.amenities,
+            inclusions: payload.inclusions,
+          };
+          await vendorService.updateRoom(editingRoom, detailChanges);
+          toast.success('Room detail changes submitted for admin review.');
+          propertyState.reload();
+          setForm(blankRoom);
+          setEditingRoom('');
+          setRequestDetails(false);
+          setFormOpen(false);
+          return;
+        }
         const { basePrice, extraGuestPrice, totalRooms } = payload;
-        await vendorService.updateRoom(editingRoom, detailsLocked ? { basePrice, extraGuestPrice, totalRooms, syncInventory: true } : payload);
-        toast.success('Room type updated.');
+        const result = await vendorService.updateRoom(editingRoom, detailsLocked ? { basePrice, extraGuestPrice, totalRooms, syncInventory: true } : payload);
+        toast.success(result?.status === 'pending' ? 'Large rate change submitted for admin review.' : 'Room type updated.');
       } else {
-        await vendorService.createRoom(hotelId, payload);
-        toast.success('Room type added.');
+        const result = await vendorService.createRoom(hotelId, payload);
+        toast.success(result?.status === 'pending' ? 'New room type submitted for admin review.' : 'Room type added.');
       }
       setForm(blankRoom);
       setEditingRoom('');
+      setRequestDetails(false);
       setFormOpen(false);
       roomsState.reload();
+      propertyState.reload();
     } catch (error) {
       toast.error(extractError(error));
     } finally {
@@ -96,6 +131,7 @@ export default function RoomsPage() {
 
   const editRoom = (room) => {
     setEditingRoom(recordId(room));
+    setRequestDetails(false);
     setForm({
       roomName: room.roomName || '',
       roomDescription: room.roomDescription || '',
@@ -122,8 +158,9 @@ export default function RoomsPage() {
     setBusy(id);
     try {
       await vendorService.deleteRoom(id);
-      toast.success('Room type removed.');
+      toast.success(detailsLocked ? 'Room removal submitted for admin review.' : 'Room type removed.');
       roomsState.reload();
+      propertyState.reload();
     } catch (error) {
       toast.error(extractError(error));
     } finally {
@@ -137,8 +174,9 @@ export default function RoomsPage() {
     setBusy(`img-${roomId}`);
     try {
       await vendorService.uploadRoomImages(roomId, files);
-      toast.success('Room photos uploaded.');
+      toast.success(detailsLocked ? 'Room photos submitted for admin review.' : 'Room photos uploaded.');
       roomsState.reload();
+      propertyState.reload();
     } catch (error) {
       toast.error(extractError(error));
     } finally {
@@ -151,13 +189,23 @@ export default function RoomsPage() {
     setBusy(`img-${roomId}`);
     try {
       await vendorService.deleteRoomImage(roomId, imageId);
-      toast.success('Room photo deleted.');
+      toast.success(detailsLocked ? 'Room photo removal submitted for admin review.' : 'Room photo deleted.');
       roomsState.reload();
+      propertyState.reload();
     } catch (error) {
       toast.error(extractError(error));
     } finally {
       setBusy('');
     }
+  };
+  const withdrawRequest = async (requestId) => {
+    setBusy(`withdraw-${requestId}`);
+    try {
+      await vendorService.withdrawHotelChange(hotelId, requestId);
+      toast.success('Change request withdrawn.');
+      propertyState.reload();
+    } catch (error) { toast.error(extractError(error)); }
+    finally { setBusy(''); }
   };
 
   const columns = [
@@ -168,6 +216,11 @@ export default function RoomsPage() {
         <>
           <b className="v-table-primary">{room.roomName || 'Room'}</b>
           <span className="v-table-sub">{[room.bedType, room.roomSize].filter(Boolean).join(' · ') || '—'}</span>
+          {room.inclusions?.length > 0 && (
+            <span className="v-table-sub" title={room.inclusions.join(', ')}>
+              Includes: {room.inclusions.join(', ')}
+            </span>
+          )}
           {room.images?.length > 0 && (
             <div style={{ display: 'flex', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
               {room.images.slice(0, 4).map((im) => (
@@ -177,7 +230,7 @@ export default function RoomsPage() {
                     alt=""
                     style={{ width: 38, height: 28, objectFit: 'cover', borderRadius: 4 }}
                   />
-                  {im._id && (
+                  {im._id && !readOnly && !pendingChangeRequest && (
                     <button
                       type="button"
                       onClick={() => deletePhoto(recordId(room), im._id)}
@@ -226,7 +279,7 @@ export default function RoomsPage() {
         const rid = recordId(room);
         return (
           <div className="vendor-actions">
-            <label className="v-btn secondary small" style={{ cursor: 'pointer' }} title="Upload room photos">
+            {!readOnly && !pendingChangeRequest && <label className="v-btn secondary small" style={{ cursor: 'pointer' }} title="Upload room photos">
               <ImagePlus size={13} /> Photos
               <input
                 type="file"
@@ -236,18 +289,18 @@ export default function RoomsPage() {
                 onChange={(e) => uploadPhotos(rid, e)}
                 disabled={busy === `img-${rid}`}
               />
-            </label>
-            <button className="v-btn secondary small" disabled={busy === rid} onClick={() => editRoom(room)}>
+            </label>}
+            {!readOnly && <button className="v-btn secondary small" disabled={busy === rid} onClick={() => editRoom(room)}>
               <Pencil size={13} /> Edit
-            </button>
-            <button
+            </button>}
+            {!readOnly && <button
               className="v-btn danger small"
               disabled={busy === rid}
               onClick={() => removeRoom(room)}
               aria-label={`Delete ${room.roomName || 'room'}`}
             >
               <Trash2 size={13} /> Remove
-            </button>
+            </button>}
           </div>
         );
       },
@@ -275,7 +328,7 @@ export default function RoomsPage() {
           </Link>
         }
         actions={
-          <button
+          !readOnly && <button
             className="v-btn"
             onClick={() => {
               setEditingRoom('');
@@ -287,6 +340,17 @@ export default function RoomsPage() {
           </button>
         }
       />
+      {roomChangeRequests.length > 0 && <Card title="Room change requests" style={{ marginBottom: 16 }}>
+        <CardBody>
+          {roomChangeRequests.map((request) => <div key={request._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, borderBottom: '1px solid #e8edf2', padding: '9px 0', fontSize: 12 }}>
+            <div><b style={{ textTransform: 'capitalize' }}>{String(request.operation || 'update').replace(/_/g, ' ')}</b> · <Status value={request.status} />
+              {request.rejectionReason && <span style={{ display: 'block', color: '#b42318', marginTop: 3 }}>Reason: {request.rejectionReason}</span>}
+              <span style={{ display: 'block', color: '#758396', marginTop: 3 }}>{request.submittedAt ? new Date(request.submittedAt).toLocaleDateString('en-IN') : ''}</span>
+            </div>
+            {request.status === 'pending' && <button className="v-btn secondary small" onClick={() => withdrawRequest(request._id)} disabled={busy === `withdraw-${request._id}`}>Withdraw</button>}
+          </div>)}
+        </CardBody>
+      </Card>}
       {formOpen && (
         <Card title={editingRoom ? 'Edit room type' : 'New room type'} className="vendor-form-card">
           <CardBody>
@@ -298,19 +362,22 @@ export default function RoomsPage() {
                   onChange={set('roomName')}
                   required
                   placeholder="e.g. Deluxe King Room"
+                  disabled={Boolean(editingRoom) && detailsLocked && !requestDetails}
                 />
                 <Field
                   label="Bed type"
                   value={form.bedType}
                   onChange={set('bedType')}
                   placeholder="King bed, twin beds…"
+                  disabled={Boolean(editingRoom) && detailsLocked && !requestDetails}
                 />
-                <Field label="Room size" value={form.roomSize} onChange={set('roomSize')} placeholder="e.g. 340 sq ft" />
+                <Field label="Room size" value={form.roomSize} onChange={set('roomSize')} placeholder="e.g. 340 sq ft" disabled={Boolean(editingRoom) && detailsLocked && !requestDetails} />
                 <Field
                   label="Meal plan"
                   value={form.mealPlan}
                   onChange={set('mealPlan')}
                   options={['room_only', 'breakfast', 'half_board', 'full_board', 'all_inclusive']}
+                  disabled={Boolean(editingRoom) && detailsLocked && !requestDetails}
                 />
                 <Field
                   label="Description"
@@ -318,16 +385,17 @@ export default function RoomsPage() {
                   onChange={set('roomDescription')}
                   rows={3}
                   className="full"
+                  disabled={Boolean(editingRoom) && detailsLocked && !requestDetails}
                 />
-                <Field label="Maximum adults" type="number" min="1" max="20" value={form.maxAdults} onChange={set('maxAdults')} required />
-                <Field label="Maximum children" type="number" min="0" max="20" value={form.maxChildren} onChange={set('maxChildren')} />
-                <Field label="Maximum guests" type="number" min="1" max="30" value={form.maxGuests} onChange={set('maxGuests')} required />
-                <Field label="Base occupancy (included in price)" type="number" min="1" max="30" value={form.baseOccupancy} onChange={set('baseOccupancy')} />
-                <Field label="Number of rooms" type="number" min="1" max="500" value={form.totalRooms} onChange={set('totalRooms')} required />
-                <Field label="Base price per night (₹)" type="number" min="0" step="0.01" value={form.basePrice} onChange={set('basePrice')} required />
-                <Field label="Compare-at price (₹, optional)" type="number" min="0" step="0.01" value={form.compareAtPrice} onChange={set('compareAtPrice')} />
-                <Field label="Extra guest price / night (₹)" type="number" min="0" step="0.01" value={form.extraGuestPrice} onChange={set('extraGuestPrice')} />
-                <Field label="Room inclusions (one per line)" value={form.inclusionsText} onChange={set('inclusionsText')} rows={3} className="full" hint="Up to 15, 80 characters each." disabled={Boolean(editingRoom) && detailsLocked} />
+                <Field label="Maximum adults" type="number" min="1" max="20" value={form.maxAdults} onChange={set('maxAdults')} required disabled={Boolean(editingRoom) && detailsLocked && !requestDetails} />
+                <Field label="Maximum children" type="number" min="0" max="20" value={form.maxChildren} onChange={set('maxChildren')} disabled={Boolean(editingRoom) && detailsLocked && !requestDetails} />
+                <Field label="Maximum guests" type="number" min="1" max="30" value={form.maxGuests} onChange={set('maxGuests')} required disabled={Boolean(editingRoom) && detailsLocked && !requestDetails} />
+                <Field label="Base occupancy (included in price)" type="number" min="1" max="30" value={form.baseOccupancy} onChange={set('baseOccupancy')} disabled={Boolean(editingRoom) && detailsLocked && !requestDetails} />
+                <Field label="Number of rooms" type="number" min="1" max="500" value={form.totalRooms} onChange={set('totalRooms')} required disabled={requestDetails} />
+                <Field label="Base price per night (₹)" type="number" min="1" step="0.01" value={form.basePrice} onChange={set('basePrice')} required hint="Platform minimum price is enforced when saving." disabled={requestDetails} />
+                <Field label="Compare-at price (₹, optional)" type="number" min="0" step="0.01" value={form.compareAtPrice} onChange={set('compareAtPrice')} disabled={Boolean(editingRoom) && detailsLocked || requestDetails} />
+                <Field label="Extra guest price / night (₹)" type="number" min="0" step="0.01" value={form.extraGuestPrice} onChange={set('extraGuestPrice')} disabled={requestDetails} />
+                <Field label="Room inclusions (one per line)" value={form.inclusionsText} onChange={set('inclusionsText')} rows={3} className="full" hint="Up to 15, 80 characters each." disabled={Boolean(editingRoom) && detailsLocked && !requestDetails} />
                 {amenityList.length > 0 && (
                   <div className="v-field full">
                     <span>Room amenities</span>
@@ -336,7 +404,7 @@ export default function RoomsPage() {
                         const id = String(a._id || a.id);
                         return (
                           <label key={id} className="v-inline" style={{ margin: 0 }}>
-                            <input type="checkbox" checked={form.amenities.includes(id)} disabled={Boolean(editingRoom) && detailsLocked} onChange={() => toggleAmenity(id)} />
+                            <input type="checkbox" checked={form.amenities.includes(id)} disabled={Boolean(editingRoom) && detailsLocked && !requestDetails} onChange={() => toggleAmenity(id)} />
                             <span>{a.name}</span>
                           </label>
                         );
@@ -344,9 +412,10 @@ export default function RoomsPage() {
                     </div>
                   </div>
                 )}
-                {editingRoom && detailsLocked && <p className="full">This property has been submitted, so only price, extra guest price and room count will be saved.</p>}
+                {editingRoom && detailsLocked && <p className="full">{requestDetails ? 'These room detail changes will remain pending until admin approval.' : 'Approved room details are locked. Rates and room count update directly; other edits require admin approval.'}</p>}
               </div>
               <div className="v-form-actions">
+                {editingRoom && detailsLocked && <button type="button" className="v-btn secondary" onClick={() => setRequestDetails((current) => !current)}>{requestDetails ? 'Edit live rates instead' : 'Request detail changes'}</button>}
                 <button
                   type="button"
                   className="v-btn secondary"

@@ -1,6 +1,6 @@
 import {
   ArrowLeft, ArrowRight, Baby, BadgeCheck, Bath, BedDouble, Building2, CalendarDays, Car, Check, CheckCircle2,
-  ChevronDown, ChevronLeft, ChevronRight, Cigarette, Clock3, Coffee, ConciergeBell, Copy, Dumbbell, Fan, Flame, Heart, Home, Info,
+  ChevronLeft, ChevronRight, Cigarette, Clock3, Coffee, ConciergeBell, Copy, Dumbbell, Fan, Flame, Heart, Home, Info,
   Lock, LogIn, LogOut, MapPin, Maximize2, Minus, Navigation, PawPrint, Pencil, Plane, Plus, Search, Share2, ShieldCheck,
   Shirt, Snowflake, Sparkles, Star, Tv, Umbrella, Users, Utensils, Waves, Wifi, Zap,
 } from 'lucide-react';
@@ -122,7 +122,6 @@ function ratingLabel(score) {
 }
 
 const initialOf = (name = '') => (String(name).trim().charAt(0) || 'G').toUpperCase();
-const ABOUT_LIMIT = 360;
 const AMENITY_LIMIT = 12;
 
 const sortReviews = (list, mode) => [...list].sort((a, b) => (
@@ -153,8 +152,6 @@ export default function HotelDetailPage() {
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState('');
   const [amenitiesExpanded, setAmenitiesExpanded] = useState(false);
-  const [aboutExpanded, setAboutExpanded] = useState(false);
-  const [privacyPolicyExpanded, setPrivacyPolicyExpanded] = useState(false);
   const [roomImageIndexes, setRoomImageIndexes] = useState({});
   const [editStay, setEditStay] = useState(false);
   const [activeSection, setActiveSection] = useState('rooms');
@@ -458,7 +455,6 @@ export default function HotelDetailPage() {
     .filter((feature) => typeof feature === 'string' && feature.trim())
     .filter((feature, index, list) => list.findIndex((item) => item.trim().toLowerCase() === feature.trim().toLowerCase()) === index);
   const descriptionText = typeof hotel.description === 'string' ? hotel.description.trim() : '';
-  const aboutIsLong = descriptionText.length > ABOUT_LIMIT;
   const textOf = (value) => (typeof value === 'string' ? value.trim() : '');
   const glanceFacts = [
     (hotel.category?.name || hotel.propertyType) && { key: 'type', Icon: Building2, label: 'Property', value: hotel.category?.name || hotel.propertyType },
@@ -470,8 +466,8 @@ export default function HotelDetailPage() {
     hotel.checkInTime && { key: 'check-in', Icon: LogIn, label: 'Check-in', text: hotel.checkInTime },
     hotel.checkOutTime && { key: 'check-out', Icon: LogOut, label: 'Check-out', text: hotel.checkOutTime },
     hotel.policies?.idRequired && { key: 'id', Icon: BadgeCheck, label: 'ID proof', text: 'Photo identification required' },
-    textOf(hotel.policies?.childPolicy) && { key: 'child', Icon: Baby, label: 'Children', text: textOf(hotel.policies.childPolicy), wide: true },
-    textOf(hotel.policies?.extraBedPolicy) && { key: 'extra-bed', Icon: BedDouble, label: 'Extra beds', text: textOf(hotel.policies.extraBedPolicy), wide: true },
+    textOf(hotel.platformPolicies?.childPolicyText) && { key: 'child', Icon: Baby, label: 'Children', text: textOf(hotel.platformPolicies.childPolicyText), wide: true },
+    textOf(hotel.platformPolicies?.extraBedPolicyText) && { key: 'extra-bed', Icon: BedDouble, label: 'Extra beds', text: textOf(hotel.platformPolicies.extraBedPolicyText), wide: true },
     hotel.policies?.smokingAllowed === true && { key: 'smoking', Icon: Cigarette, label: 'Smoking', text: 'Smoking allowed' },
     hotel.policies?.petsAllowed === true && { key: 'pets', Icon: PawPrint, label: 'Pets', text: 'Pets allowed' },
     hotel.policies?.other?.length > 0 && { key: 'other', Icon: Info, label: 'Good to know', text: hotel.policies.other.join(' · '), wide: true },
@@ -721,7 +717,7 @@ export default function HotelDetailPage() {
                             </div>
                             {free && (
                               <span className="hd-free-cancel">
-                                <CheckCircle2 size={13} /> Free Cancellation
+                              <CheckCircle2 size={13} /> Free Cancellation
                               </span>
                             )}
                           </div>
@@ -841,21 +837,9 @@ export default function HotelDetailPage() {
                   </dl>
                 )}
                 {descriptionText && (
-                  <>
-                    <p className={`m-0 max-w-[68ch] text-[15px] leading-[1.8] text-body whitespace-pre-line ${aboutIsLong && !aboutExpanded ? 'line-clamp-5 overflow-hidden' : ''}`}>
-                      {descriptionText}
-                    </p>
-                    {aboutIsLong && (
-                      <button
-                        className="mt-3 inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[13.5px] font-bold text-[#c66a24] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy"
-                        type="button"
-                        aria-expanded={aboutExpanded}
-                        onClick={() => setAboutExpanded((expanded) => !expanded)}
-                      >
-                        {aboutExpanded ? 'Show less' : 'Read more'}
-                      </button>
-                    )}
-                  </>
+                  <p className="m-0 w-full break-words text-[15px] leading-[1.8] text-body whitespace-pre-line">
+                    {descriptionText}
+                  </p>
                 )}
               </section>
             )}
@@ -895,63 +879,43 @@ export default function HotelDetailPage() {
               </section>
             )}
 
-            {hotel && (
-              <section className="hd-section scroll-mt-[146px]" id="policies" aria-labelledby="hd-policies-title">
-                <header className="hd-info-head">
-                  <span className="hd-info-icon" aria-hidden="true"><BadgeCheck size={20} /></span>
-                  <div>
-                    <span className="hd-eyebrow">The little details</span>
-                    <h2 id="hd-policies-title">Before you arrive</h2>
-                  </div>
-                </header>
-                <article className="hd-privacy-row">
-                  <h3 className="m-0 font-sans">
-                    <button
-                      className="hd-privacy-trigger focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-navy"
-                      type="button"
-                      aria-expanded={privacyPolicyExpanded}
-                      aria-controls="hotel-privacy-policy-content"
-                      onClick={() => setPrivacyPolicyExpanded((expanded) => !expanded)}
-                    >
-                      <span>Hotel Privacy Policy</span>
-                      <ChevronDown
-                        size={18}
-                        aria-hidden="true"
-                        className={`shrink-0 text-navy transition-transform duration-200 ${privacyPolicyExpanded ? 'rotate-180' : ''}`}
-                      />
-                    </button>
-                  </h3>
-                  {privacyPolicyExpanded && (
-                    <div id="hotel-privacy-policy-content" className="pb-4 pt-1">
-                      {hotel.privacyPolicy?.content
-                        ? <p className="m-0 whitespace-pre-wrap break-words text-[13.5px] leading-[1.65] text-navy">{hotel.privacyPolicy.content}</p>
-                        : <p className="m-0 text-[13.5px] leading-[1.55] text-slate-600">This property has not published an approved Privacy Policy yet.</p>}
-                    </div>
-                  )}
-                </article>
-                <div className="hd-rules-grid">
-                  {arrivalFacts.map((fact) => {
-                    const PolicyIcon = fact.Icon;
-                    return (
-                      <div
-                        key={fact.key}
-                        className={`hd-rule-item ${fact.tone === 'good' ? 'is-good' : ''} ${fact.wide ? 'is-wide' : ''}`}
-                      >
-                        <span className="hd-rule-icon" aria-hidden="true">
-                          <PolicyIcon size={17} />
-                        </span>
-                        <div className="min-w-0">
-                          <small className="mb-0.5 block text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">
-                            {fact.label}
-                          </small>
-                          <p className="m-0 text-[13.5px] leading-[1.55] text-navy break-words">{fact.text}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
+            <section className="hd-section scroll-mt-[146px]" id="policies" aria-labelledby="hd-policies-title">
+              <header className="hd-info-head">
+                <span className="hd-info-icon" aria-hidden="true"><BadgeCheck size={20} /></span>
+                <div>
+                  <span className="hd-eyebrow">The little details</span>
+                  <h2 id="hd-policies-title">Before you arrive</h2>
                 </div>
-              </section>
-            )}
+              </header>
+              <article className="hd-privacy-row">
+                <h3 className="m-0 font-sans">Privacy Policy</h3>
+                <div className="pb-4 pt-1 text-[13.5px] leading-[1.65] text-navy">
+                  <Link to="/privacy-policy" className="font-medium underline underline-offset-2">Read the HotelUpWala Privacy Policy</Link>
+                </div>
+              </article>
+              <div className="hd-rules-grid">
+                {arrivalFacts.map((fact) => {
+                  const PolicyIcon = fact.Icon;
+                  return (
+                    <div
+                      key={fact.key}
+                      className={`hd-rule-item ${fact.tone === 'good' ? 'is-good' : ''} ${fact.wide ? 'is-wide' : ''}`}
+                    >
+                      <span className="hd-rule-icon" aria-hidden="true">
+                        <PolicyIcon size={17} />
+                      </span>
+                      <div className="min-w-0">
+                        <small className="mb-0.5 block text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                          {fact.label}
+                        </small>
+                        <p className="m-0 text-[13.5px] leading-[1.55] text-navy break-words">{fact.text}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
           </div>
 
           <aside className="hd-aside" ref={summaryRef} id="booking-summary">
