@@ -887,12 +887,6 @@ export default function HotelDetailPage() {
                   <h2 id="hd-policies-title">Before you arrive</h2>
                 </div>
               </header>
-              <article className="hd-privacy-row">
-                <h3 className="m-0 font-sans">Privacy Policy</h3>
-                <div className="pb-4 pt-1 text-[13.5px] leading-[1.65] text-navy">
-                  <Link to="/privacy-policy" className="font-medium underline underline-offset-2">Read the HotelUpWala Privacy Policy</Link>
-                </div>
-              </article>
               <div className="hd-rules-grid">
                 {arrivalFacts.map((fact) => {
                   const PolicyIcon = fact.Icon;
