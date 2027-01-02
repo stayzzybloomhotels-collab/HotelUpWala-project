@@ -133,12 +133,14 @@ export default function HotelDetailPage() {
   const [reviewSort, setReviewSort] = useState('recent');
   const [reviewCount, setReviewCount] = useState(4);
   const { idOrSlug } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const auth = useAuth('customer');
   const checkInRef = useRef(null);
   const checkOutRef = useRef(null);
   const summaryRef = useRef(null);
+  const loadRequestRef = useRef(0);
+  const loadedHotelIdRef = useRef('');
   const [hotel, setHotel] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -167,6 +169,7 @@ export default function HotelDetailPage() {
     const roomGuests = parseRoomGuests(currentParams.get('roomGuests'), scalarParams);
     return { ...scalarParams, ...roomGuestSearchParams(roomGuests) };
   }, [searchKey]);
+  const requestedRoomId = new URLSearchParams(searchKey).get('roomId');
   const [stayForm, setStayForm] = useState({
     checkIn: searchParams.get('checkIn') || '',
     checkOut: searchParams.get('checkOut') || '',
@@ -178,7 +181,8 @@ export default function HotelDetailPage() {
   });
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const requestId = ++loadRequestRef.current;
+    if (loadedHotelIdRef.current !== idOrSlug) setLoading(true);
     setError('');
     setNotFound(false);
     try {
@@ -186,18 +190,21 @@ export default function HotelDetailPage() {
         publicApi.hotelDetails(idOrSlug, detailParams),
         publicApi.hotelReviews(idOrSlug, { page: 1, limit: 6 }).catch(() => ({ data: [] })),
       ]);
+      if (requestId !== loadRequestRef.current) return;
       setHotel(hotelData);
+      loadedHotelIdRef.current = idOrSlug;
       setSelectedRoomId((current) => hotelData.rooms?.some((room) => roomIdOf(room) === current)
         ? current
-        : roomIdOf(hotelData.rooms?.find((room) => roomIdOf(room) === searchParams.get('roomId')) || hotelData.rooms?.[0]));
+        : roomIdOf(hotelData.rooms?.find((room) => roomIdOf(room) === requestedRoomId) || hotelData.rooms?.[0]));
       setReviews(reviewData.data || []);
     } catch (err) {
+      if (requestId !== loadRequestRef.current) return;
       setError(extractError(err, 'This stay could not be found.'));
       setNotFound(err?.response?.status === 404);
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestRef.current) setLoading(false);
     }
-  }, [detailParams, idOrSlug]);
+  }, [detailParams, idOrSlug, requestedRoomId]);
 
   const selectedRoom = hotel?.rooms?.find((room) => roomIdOf(room) === selectedRoomId);
   const roomAvailabilityMatchesForm = Boolean(
@@ -352,6 +359,17 @@ export default function HotelDetailPage() {
     navigate(`/hotels/${idOrSlug}?${params.toString()}`);
   };
 
+  const updateRoomGuests = (roomGuests) => {
+    setStayForm((current) => ({ ...current, roomGuests }));
+    const params = new URLSearchParams(searchKey);
+    for (const key of ['checkIn', 'checkOut']) {
+      if (stayForm[key]) params.set(key, stayForm[key]);
+      else params.delete(key);
+    }
+    Object.entries(roomGuestSearchParams(roomGuests)).forEach(([key, value]) => params.set(key, value));
+    setSearchParams(params, { replace: true });
+  };
+
   const continueToCheckout = () => {
     if (!displayedQuote || !selectedRoomId) return;
     const params = new URLSearchParams({
@@ -373,12 +391,10 @@ export default function HotelDetailPage() {
 
   const setRoomCount = (roomId, count) => {
     setSelectedRoomId(roomId);
-    setStayForm((current) => {
-      const base = current.roomGuests;
-      const next = base.slice(0, count);
-      while (next.length < count) next.push({ ...(base[base.length - 1] || { adults: 2, children: 0 }) });
-      return isValidRoomGuests(next) ? { ...current, roomGuests: next } : current;
-    });
+    const base = stayForm.roomGuests;
+    const next = base.slice(0, count);
+    while (next.length < count) next.push({ ...(base[base.length - 1] || { adults: 2, children: 0 }) });
+    if (isValidRoomGuests(next)) updateRoomGuests(next);
   };
 
   if (loading) return <PageLoader message="Opening the details of this stay..." />;
@@ -423,7 +439,6 @@ export default function HotelDetailPage() {
   ]
     .filter((highlight) => typeof highlight === 'string' && highlight.trim())
     .filter((highlight, index, list) => list.findIndex((item) => item.trim().toLowerCase() === highlight.trim().toLowerCase()) === index);
-  const guestTotals = getRoomGuestTotals(stayForm.roomGuests);
   const datesValid = Boolean(stayForm.checkIn && stayForm.checkOut && stayForm.checkOut > stayForm.checkIn);
   const showStayForm = editStay || !datesValid;
   const policyOf = (room) => room?.cancellationPolicy || hotel.cancellationPolicy;
@@ -975,18 +990,14 @@ export default function HotelDetailPage() {
                       </div>
                     </div>
 
-                    <div className="hd-guests-row">
-                      <span><Users size={14} aria-hidden="true" /> Guests &amp; Rooms</span>
-                      <strong>
-                        {guestTotals.adults} Adult{guestTotals.adults === 1 ? '' : 's'}
-                        {guestTotals.children ? `, ${guestTotals.children} Child${guestTotals.children === 1 ? '' : 'ren'}` : ''}
-                        {' · '}
-                        {stayForm.roomGuests.length} Room{stayForm.roomGuests.length === 1 ? '' : 's'}
-                      </strong>
-                    </div>
+                    <RoomGuestSelector
+                      compact
+                      roomGuests={stayForm.roomGuests}
+                      onChange={updateRoomGuests}
+                    />
 
                     <button type="button" className="hd-edit-btn" onClick={() => setEditStay(true)}>
-                      <Pencil size={13} /> Change dates or guests
+                      <Pencil size={13} /> Change dates
                     </button>
                   </>
                 )}
@@ -1033,7 +1044,7 @@ export default function HotelDetailPage() {
                     <RoomGuestSelector
                       compact
                       roomGuests={stayForm.roomGuests}
-                      onChange={(roomGuests) => setStayForm((current) => ({ ...current, roomGuests }))}
+                      onChange={updateRoomGuests}
                     />
                     <button className="hd-outline-btn" type="submit">
                       <Search size={15} /> Check availability
