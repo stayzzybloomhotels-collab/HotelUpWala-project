@@ -54,8 +54,8 @@ function ReplyButton({ review, onSaved }) {
     finally { setBusy(false); }
   };
   if (!open) return <button className="v-btn secondary small" onClick={() => setOpen(true)}><MessageSquareText size={13} /> {review.vendorReply?.text || review.reply?.text ? 'Update reply' : 'Reply'}</button>;
-  return <form onSubmit={submit} style={{ minWidth: 180, display: 'flex', gap: 5 }}>
-    <input value={text} onChange={(event) => setText(event.target.value)} minLength={2} maxLength={1000} required placeholder="Write your reply…" aria-label="Review reply" style={{ width: 140, padding: '7px 8px', border: '1px solid #dfe5eb', borderRadius: 6, fontSize: 10 }} />
+  return <form className="vendor-review-reply-form" onSubmit={submit}>
+    <input value={text} onChange={(event) => setText(event.target.value)} minLength={2} maxLength={1000} required placeholder="Write your reply…" aria-label="Review reply" style={{ padding: '7px 8px', border: '1px solid #dfe5eb', borderRadius: 6, fontSize: 10 }} />
     <button className="v-btn small" disabled={busy || text.trim().length < 2}>{busy ? '…' : 'Post'}</button>
     <button type="button" className="v-btn secondary small" onClick={() => setOpen(false)}>×</button>
   </form>;

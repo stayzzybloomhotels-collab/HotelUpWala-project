@@ -39,7 +39,7 @@ export default function NotificationsPage() {
           <div style={{ display: 'grid' }}>
             {rows.map((item, index) => {
               const isRead = Boolean(item.readAt || item.isRead || item.read);
-              return <article key={recordId(item) || index} style={{ display: 'grid', gridTemplateColumns: '38px 1fr auto', alignItems: 'start', gap: 12, padding: '17px 19px', borderBottom: index < rows.length - 1 ? '1px solid #edf1f4' : 0, background: isRead ? '#fff' : '#fffaf6' }}>
+              return <article key={recordId(item) || index} className="vendor-notification-row" style={{ borderBottom: index < rows.length - 1 ? '1px solid #edf1f4' : 0, background: isRead ? '#fff' : '#fffaf6' }}>
                 <span className="v-stat-icon"><Bell size={16} /></span>
                 <div><b style={{ color: '#23384f', fontSize: 12 }}>{item.title || 'Partner update'}</b><p style={{ margin: '4px 0 6px', color: '#637286', fontSize: 11, lineHeight: 1.6 }}>{item.message || item.body || 'You have a new update.'}</p><small style={{ color: '#929eaa', fontSize: 9.5 }}>{displayDate(item.createdAt || item.sentAt)}{item.type ? ` · ${String(item.type).replace(/_/g, ' ')}` : ''}</small></div>
                 {!isRead && <button className="v-btn secondary small" disabled={busy === recordId(item)} onClick={() => markRead(item)}>Mark read</button>}

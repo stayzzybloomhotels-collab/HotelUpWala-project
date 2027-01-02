@@ -423,6 +423,24 @@ export default function VendorLayout() {
   }, [location.pathname, subscribe]);
 
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    const closeOnDesktopResize = () => {
+      if (window.innerWidth > 992) setMenuOpen(false);
+    };
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('resize', closeOnDesktopResize);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('resize', closeOnDesktopResize);
+    };
+  }, [menuOpen]);
   useEffect(() => setProfileOpen(false), [location.pathname]);
   useEffect(() => {
     if (!profileOpen) return undefined;
@@ -503,7 +521,7 @@ export default function VendorLayout() {
             <X size={19} />
           </button>
         </div>
-        <nav className="vendor-nav" aria-label="Vendor navigation">
+        <nav id="vendor-navigation" className="vendor-nav" aria-label="Vendor navigation">
           {navigationGroups.map((group) => (
             <details
               key={group.label}
@@ -549,7 +567,7 @@ export default function VendorLayout() {
       </aside>
       <div className="vendor-main">
         <header className="vendor-topbar">
-          <button className="vendor-icon-button vendor-mobile-menu" onClick={() => setMenuOpen((v) => !v)} aria-label={menuOpen ? 'Close menu' : 'Open menu'}>
+          <button className="vendor-icon-button vendor-mobile-menu" onClick={() => setMenuOpen((v) => !v)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="vendor-navigation">
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <button className="vendor-icon-button vendor-collapse" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
