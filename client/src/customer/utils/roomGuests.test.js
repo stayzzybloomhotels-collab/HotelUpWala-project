@@ -7,8 +7,8 @@ import {
 } from './roomGuests.js';
 
 describe('room-wise guest selection', () => {
-  it('defaults to one room with three adults and no children', () => {
-    expect(parseRoomGuests()).toEqual([{ adults: 3, children: 0 }]);
+  it('defaults to one room with two adults and no children', () => {
+    expect(parseRoomGuests()).toEqual([{ adults: 2, children: 0 }]);
   });
 
   it('allocates legacy aggregate totals across two rooms without losing counts', () => {

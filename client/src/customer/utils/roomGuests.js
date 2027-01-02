@@ -1,4 +1,4 @@
-export const DEFAULT_ROOM_GUESTS = [{ adults: 3, children: 0 }];
+export const DEFAULT_ROOM_GUESTS = [{ adults: 2, children: 0 }];
 
 export function isValidRoomGuests(roomGuests) {
   return Array.isArray(roomGuests)
@@ -24,7 +24,7 @@ export function getRoomGuestTotals(roomGuests) {
   );
 }
 
-function distributeLegacyGuests({ rooms = 1, adults = 3, children = 0 } = {}) {
+function distributeLegacyGuests({ rooms = 1, adults = 2, children = 0 } = {}) {
   const roomCount = Number(rooms);
   const adultCount = Number(adults);
   const childCount = Number(children);

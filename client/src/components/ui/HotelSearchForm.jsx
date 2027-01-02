@@ -156,11 +156,11 @@ export default function HotelSearchForm({ destinations = [], locations, compact 
                     {loc.state && <small>{loc.state}</small>}
                   </span>
                 </span>
-                {loc.hotels > 0 && (
-                  <span className="location-option-count">
-                    {loc.hotels} {loc.hotels === 1 ? 'hotel' : 'hotels'}
-                  </span>
-                )}
+                <span className="location-option-count">
+                  {loc.hotels > 0
+                    ? `${loc.hotels} ${loc.hotels === 1 ? 'hotel' : 'hotels'}`
+                    : 'Coming soon'}
+                </span>
               </button>
             ))}
             {!filteredLocations.length && (

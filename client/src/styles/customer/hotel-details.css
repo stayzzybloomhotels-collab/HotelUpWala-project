@@ -625,6 +625,30 @@
 }
 
 /* ---------- Editorial Property Rules ---------- */
+.hd-privacy-row {
+  margin-bottom: 18px;
+  border-top: 1px solid #eef2f6;
+  border-bottom: 1px solid #eef2f6;
+}
+.hd-privacy-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 2px;
+  border: 0;
+  background: transparent;
+  font-family: 'Poppins', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hd-navy);
+  text-align: left;
+  cursor: pointer;
+}
+.hd-privacy-trigger:hover {
+  color: var(--hd-terracotta);
+}
 .hd-rules-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -10,6 +10,7 @@ import ErrorState from '../../components/ui/ErrorState.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import { sanitizeHotelSearchParams } from '../utils/hotelSearchParams.js';
+import { isComingSoonDestination } from '../utils/destinationAvailability.js';
 
 function ListingSkeleton() {
   return (
@@ -32,6 +33,8 @@ export default function HotelsPage() {
   const [result, setResult] = useState({ items: [], meta: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [cityCatalog, setCityCatalog] = useState(null);
+  const [cityCatalogError, setCityCatalogError] = useState('');
   const queryString = params.toString();
   const sanitizedQueryString = useMemo(
     () => new URLSearchParams(sanitizeHotelSearchParams(new URLSearchParams(queryString))).toString(),
@@ -60,6 +63,28 @@ export default function HotelsPage() {
   useEffect(() => {
     loadHotels();
   }, [loadHotels]);
+
+  useEffect(() => {
+    if (!filters.city) {
+      setCityCatalog(null);
+      setCityCatalogError('');
+      return undefined;
+    }
+
+    let active = true;
+    setCityCatalog(null);
+    setCityCatalogError('');
+    publicApi.cities()
+      .then((cities) => {
+        if (active) setCityCatalog(Array.isArray(cities) ? cities : []);
+      })
+      .catch((err) => {
+        if (active) setCityCatalogError(extractError(err, 'Destination availability could not be checked.'));
+      });
+    return () => {
+      active = false;
+    };
+  }, [filters.city]);
 
   useEffect(() => {
     if (sanitizedQueryString !== queryString) {
@@ -99,6 +124,9 @@ export default function HotelsPage() {
   });
   const hasSearchFilters = ['city', 'q', 'checkIn', 'checkOut', 'adults', 'children', 'rooms', 'roomGuests', 'propertyType']
     .some((key) => Boolean(filters[key]));
+  const comingSoon = cityCatalog !== null
+    && !cityCatalogError
+    && isComingSoonDestination(filters.city, cityCatalog);
 
   return (
     <>
@@ -142,10 +170,21 @@ export default function HotelsPage() {
             </div>
             <Pagination meta={result.meta} onPageChange={setPage} />
           </>
+        ) : filters.city && cityCatalog === null && !cityCatalogError ? (
+          <EmptyState
+            title="Checking destination"
+            description="We’re checking whether stays are available in this location."
+          />
         ) : (
           <EmptyState
-            title="No stays found just yet"
-            description={hasSearchFilters ? 'Try a different city or dates to see more places.' : 'New stays are on the way. Please check back soon.'}
+            title={comingSoon ? 'Coming Soon' : 'No stays found just yet'}
+            description={comingSoon
+              ? `We’re preparing stays in ${cityLabel}. Please check back soon.`
+              : cityCatalogError
+                ? `${hasSearchFilters ? 'Try a different city or dates to see more places.' : 'New stays are on the way. Please check back soon.'} ${cityCatalogError}`
+                : hasSearchFilters
+                  ? 'Try a different city or dates to see more places.'
+                  : 'New stays are on the way. Please check back soon.'}
           />
         )}
       </div>
